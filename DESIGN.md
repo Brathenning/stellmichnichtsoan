@@ -1,0 +1,872 @@
+# Stell mich nicht so an! — Design Document
+
+> Status: draft · Last updated: 2026-12-16
+> Working name: **Stell mich nicht so an!** · Domain (planned): `stell-mich-nicht-so-an.at`
+> A small, self-maintained site where applicants rate companies on how they handle job applications — anonymous for reviewers, verified against real application emails.
+
+---
+
+## 1. Goals
+
+- **Create pressure on HR teams** to adopt decent standards: few rounds, timely and professional responses, transparency, no ghosting.
+- **Anonymity**: reviewers must not risk their job search by posting a negative review.
+- **Verification**: only people who actually applied can review; prevents revenge reviews and review bombing and makes reviews credible.
+- **Simplicity**: maintainable by one person on the side.
+- **Open source**: developed in a public GitHub repository.
+
+### Non-goals (for now)
+- Employee reviews (only the application process).
+- Paid company features of any kind (see §9.3, neutrality).
+- Handling exponential scale.
+
+---
+
+## 2. Core concepts
+
+### 2.1 Review content
+
+| Field | Type | Notes |
+|---|---|---|
+| Company | reference | Identified by domain(s); admin-approved |
+| Field | reference | Fixed, short list (e.g. Software Engineering) |
+| Role | reference | Fixed list per field (e.g. Backend, Frontend, Data, DevOps) — replaces free-text job title |
+| Experience level | enum | See §2.1.1 |
+| Country | ISO code | Mandatory; default from config (`AT`); only enabled countries selectable — see §2.4 |
+| Applied year | year | Year only — see §4.3 |
+| Outcome stage | enum | See below; required |
+| Overall score | 1–5 | Required |
+| Speed / decorum / transparency | 1–5 each | Optional |
+| Rounds | int | |
+| Time to first response | int (days) | Durations don't reveal timing; may stay precise or be roughly bucketed |
+| Process parts | booleans | Take-home (+ hours, paid?), assessment center, trial day, personality test, references before offer |
+| Salary transparency | enum, optional | How openly the company handled salary — one scale for all countries, see §2.1.2. Low identification risk, high pressure value |
+| Salary band | min/max, optional | Stored as the band's bounds (annual, country currency); bands defined per country — see §2.1.1, §2.4 |
+| Salary source | enum, optional | `Posting` · `Interview` · `Offer` |
+| Working hours | enum | `FullTime` · `PartTime` · `Flexible` |
+| Work mode | enum, optional | `Remote` · `Hybrid` · `OnSite` |
+| Written review | text, optional | |
+
+No free-text job title is collected. At most an optional **admin-only note** to improve the role lists — never displayed.
+
+#### 2.1.1 Bucketing
+
+Only the bucket is stored, never the exact value (what isn't collected can't leak via DB dump or court order).
+
+- **Salary**: bands defined **per country** in the country config (currency + boundaries; e.g. AT: annual EUR, `<30k` · `30–40k` · … in 10k steps … · `>120k`). Wider buckets at the extremes because rare values identify. "Prefer not to say" = no value. The form may ask in the locally usual way (AT: monthly gross × 14) and convert to the annual band.
+  - The **band's bounds** (`salary_min`, `salary_max`) are stored, not a band index → old reviews keep their meaning when band definitions change.
+- **Experience**: `StudentIntern` · `Entry` (0–2 y) · `Mid` (3–5 y) · `Senior` (6–10 y) · `LeadPrincipal` (10+ y).
+- **Job title** → decomposed: "Senior Backend Engineer (Payments Platform)" becomes *Software Engineering → Backend → Senior*; identifying details are dropped.
+- **Date** → year only.
+
+#### 2.1.2 Salary transparency scale
+
+Not *what* the salary was, but *how openly* the company handled it. One shared scale (most → least transparent), valid in every country; the country config decides which options the form shows.
+
+| Value | Meaning |
+|---|---|
+| `range_in_ad` | Realistic range in the job ad |
+| `minimum_only` | Only the legal minimum in the ad (AT-specific: minimum salary in ads is mandatory since 2011) |
+| `before_interview` | Not in the ad, but stated before the first interview |
+| `when_asked` | Only when the applicant asked |
+| `at_offer` | Only with the offer |
+| `never` | Never disclosed (in AT: ad violated the legal requirement) |
+
+Headline metric everywhere: **"% realistic salary range up front"** (`range_in_ad` + `before_interview`) — comparable across countries without special cases.
+
+**Outcome stages** (finished applications only):
+`Ghosted` · `Withdrew` · `RejectedNoInterview` · `RejectedAfterScreening` · `RejectedAfterInterviews` · `OfferDeclined` · `Hired`
+
+- "Ghosted" = no response after **6–8 weeks** → counts as finished.
+- "Withdrew" is kept because people withdraw over slow processes.
+
+### 2.2 Aggregation & display
+
+- **Lead with hard metrics**, stars second: ghosting rate, median days to first response, median rounds, % receiving feedback after rejection.
+- **Scores split by outcome stage** as a prominent feature (rejected applicants systematically rate lower).
+- Averages per **company** (all countries, with per-country breakdown) and per **country + field** (rankings are per country; little use in cross-country comparison).
+- **Bayesian average** for rankings; always show review count.
+- **Minimum group size** (3–5) before any breakdown is shown — enforced in SQL, not only the UI.
+- **Recency window**: headline scores only count the last 2–3 years; older reviews shown separately or down-weighted.
+- **Trends per year** (e.g. ghosting rate 2025 → 2027): gives companies an incentive to improve, since improvement becomes visible.
+- **Adaptive granularity** (see §4.4): detail levels (role, seniority, salary band) shown only where enough reviews share the value, otherwise rolled up.
+- Headline metric "% realistic salary range up front" (§2.1.2).
+- Filters as GET query parameters (`?stage=…`) → shareable, no JS needed.
+
+### 2.3 Companies
+
+- Identified by **domain** (ties into DKIM verification); alias table for multiple domains / ATS senders.
+- New companies require admin approval.
+- Profile: name + reviews. Logos avoided initially (trademark risk). Description only if submitted by the company when claiming its profile.
+- **Right of reply**: companies may publicly respond to reviews.
+- **Companies are global**: ACME in Vienna and ACME in Munich are one company (identified by domain); the country lives on the review.
+
+### 2.4 Countries & country config
+
+**Launch: Austria only** (Vienna user testing). Other countries only when there is real demand — no up-front modelling of labour markets.
+
+- `country` is mandatory on every review (default from config); only **enabled** countries are selectable. For now effectively fixed to `AT` (hint: "currently only applications in Austria").
+- Unsupported countries get a short message instead of a broken form ("Not available for Germany/Switzerland yet — interested? Let us know") → doubles as a demand signal.
+- Country-specific things live in **one module** (`country_config.gleam`), not scattered `if` checks:
+
+```gleam
+pub type Country {
+  AT
+  // DE, CH: added when needed
+}
+
+pub type SalaryInput {
+  MonthlyTimes14
+  Annual
+}
+
+pub type CountryConfig {
+  CountryConfig(
+    currency: String,
+    salary_input: SalaryInput,
+    salary_bands: List(#(Int, Int)),            // annual, in that currency
+    salary_transparency_options: List(SalaryTransparency),
+  )
+}
+
+pub fn config(country: Country) -> CountryConfig {
+  case country {
+    AT -> CountryConfig(
+      currency: "EUR",
+      salary_input: MonthlyTimes14,
+      salary_bands: [#(0, 30_000), #(30_000, 40_000), /* … */ #(120_000, 999_999)],
+      salary_transparency_options:
+        [RangeInAd, MinimumOnly, BeforeInterview, WhenAsked, AtOffer, Never],
+    )
+  }
+}
+```
+
+- What varies by country: currency, salary input style, band boundaries, salary transparency options. Everything else (scores, outcomes, process details, fields) is shared.
+- **Adding a country** = one `case` branch (compiler points to every place that must handle it) + labels + a short explanation page. Can be contributed by someone from that country (open source).
+
+---
+
+## 3. Verification
+
+### 3.1 Primary: DKIM-verified `.eml` upload
+
+1. User downloads the original application email (Gmail "Show original → Download", Outlook/Thunderbird export).
+2. Server verifies the **DKIM signature**, extracts signing domain, date, subject, Message-ID.
+3. Signing domain matches company → **auto-pass**; otherwise → manual queue.
+4. `HMAC(Message-ID)` stored → one proof can back only one review (dedup).
+
+Caveats:
+- ATS platforms (Workday, Greenhouse, Personio, SuccessFactors) sign with their own domain → maintain a hand-curated mapping.
+- Ghosted applicants only have the auto-confirmation — acceptable for outcome `Ghosted`.
+- Prefer late-stage emails (rejection, offer, interview invite) as proof.
+
+### 3.2 Fallback: screenshot, manually reviewed
+
+- Accepted but internally flagged as weaker verification.
+- Admin decides; verify or reject with a comment to the user.
+
+### 3.3 Proof retention (legal driver — see §9.2)
+
+- Proofs are **not deleted after verification**; kept **encrypted for 12–24 months**, then auto-deleted.
+- Encrypted with **`age` using a public key**; the private key never touches the server → server can store but never read proofs.
+- Admin UI shows only extracted metadata; decryption happens locally on the admin's machine when needed.
+
+### 3.4 Dispute flow
+
+1. Company disputes a review.
+2. Review is put on hold.
+3. Reviewer chooses: share a **redacted proof** with the company, **or** have the review removed.
+4. Reviewer stays in control of their anonymity; platform has a defensible process.
+
+---
+
+## 4. Anonymity
+
+### 4.1 Account / email handling
+- Login via **email + one-time code**; throwaway addresses are allowed (trust comes from proof, not email).
+- Email stored only as `HMAC-SHA256(secret_key, normalize(email))`; secret key stored outside the DB.
+- Login: user enters email → hash → lookup → code sent to the address just entered. Plain address never persisted.
+- Review outcome notification: either keep the email `age`-encrypted until decided and then delete, **or** just tell the user to log in to check (preferred — no stored email at all).
+
+### 4.2 De-anonymization via content
+HR knows whom they rejected when. The danger is the **combination** of attributes, not any single one ("rejected after 3rd round, March, Senior Backend, €87.5k" → one person).
+
+**Rule of thumb:** every publicly shown combination of attributes must fit several applicants at that company in that period.
+
+Mitigations:
+- **Bucketing** of all quasi-identifiers (§2.1.1); only buckets are stored.
+- **Country is a quasi-identifier too** ("ACME, Switzerland, Backend" may be one person if ACME mostly hires in Vienna) → part of adaptive granularity (§4.4).
+- **Year-only dates.**
+- **Random publication delay** (1–4 weeks), truly random (`crypto.strong_random_bytes`).
+- **k-anonymity**: hide breakdowns below minimum group size.
+- **Warn on identifying free text** (names, dates, team names).
+- **No naming of individual HR staff** (policy + moderation).
+- Prefer structured fields over factual accusations in free text (legally safer, too).
+
+### 4.3 Dates and timing
+
+Dates serve readers for **recency** and **trends** only — a year suffices for both. Finer dates mostly help identify reviewers.
+
+- Store and show `applied_year` only (half-years possible later if mid-year process changes need to be visible).
+- **Never show a "posted on" date**; the publication timestamp would otherwise leak timing regardless of the year field.
+- **Order reviews by year, then randomly within the year** — never by submission/publication time.
+- Durations (days to first response, weeks to decision) may stay precise; they don't reveal when something happened.
+- Exact dates exist only inside the encrypted proof (dispute use only).
+
+### 4.4 Adaptive granularity
+
+Same detail is safe at a large corporation and identifying at a 15-person startup. Instead of fixed rules:
+
+- Store the most detailed bucket (e.g. Backend / Senior / €60–70k).
+- At render time, show a level only if ≥ *k* reviews for that company share the value; otherwise roll up one level: `Backend` → `Software Engineering` → hidden. Same for salary bands (→ wider band → hidden) and country (→ "all countries").
+- Implemented as one `group by` query with a fallback level.
+
+---
+
+## 5. Architecture
+
+```
+Browser ──HTTPS──> Caddy ──> Gleam app (BEAM)
+                              ├─ mist :8000    public listener (no admin routes)
+                              ├─ mist 127.0.0.1:8001  admin listener (SSH tunnel only)
+                              ├─ wisp          routing, cookies, uploads, middleware
+                              ├─ lustre (SSR)  server-rendered HTML views
+                              ├─ pog pool      ──> PostgreSQL (+ materialized stats views)
+                              ├─ job actor     publish delays, ghost cutoff, proof expiry, view refresh
+                              └─ shellout      ──> dkim_verify.py, age
+                            Email provider (HTTPS API) <── gleam_httpc
+Admin laptop ──ssh -L 8001:localhost:8001──> admin listener
+```
+
+**Key decision: server-side rendering, not a SPA.** Company pages must be indexable by search engines for the site to create pressure. All pages are Lustre views rendered on the server per request. The review form starts as server-rendered HTML forms too (see §6.5); a small Lustre client is an option for later (decision still open).
+
+### 5.1 Repository layout
+
+```
+/
+├─ shared/        Gleam, Erlang + JS targets: domain types, validation, JSON codecs
+├─ server/        Erlang target
+│  ├─ src/server/
+│  │  ├─ router.gleam       public routes
+│  │  ├─ admin_router.gleam admin routes (admin listener only)
+│  │  ├─ web.gleam          Context + middleware
+│  │  ├─ layout.gleam       shared page shell (head, header, footer)
+│  │  ├─ i18n.gleam         Lang type, t(lang, key), enum labels
+│  │  ├─ country_config.gleam  per-country currency, salary input/bands, options (§2.4)
+│  │  ├─ pages/             one module per page TYPE (handler + views):
+│  │  │                     home, search, company, field, review_form,
+│  │  │                     content, report, sitemap, admin/…
+│  │  ├─ auth.gleam         OTP + sessions
+│  │  ├─ proof.gleam        upload → DKIM → encrypt
+│  │  ├─ email.gleam        single send() abstraction
+│  │  ├─ jobs.gleam
+│  │  └─ sql/               *.sql → squirrel generates sql.gleam
+│  ├─ priv/migrations/      cigogne
+│  ├─ priv/static/          CSS, (optional) compiled client JS
+│  ├─ priv/content/{de,en}/ long-form pages (Impressum, Datenschutz, So funktioniert's…) as Markdown/Djot
+│  └─ scripts/dkim_verify.py
+├─ client/        JS target: optional Lustre component(s) for the review form
+├─ docker-compose.yml       Postgres for dev
+└─ Dockerfile
+```
+
+### 5.2 Routing (sketch)
+
+German is the default language **without prefix**; English lives under `/en/` with the **same German path segments** (see §6.9). No umlauts in URLs (`fuer`, not `für`).
+
+```
+/                                       home (DE)
+/suche?q=acme                           search
+/unternehmen/{slug}                     company page (all countries, per-country breakdown)
+/{country}/branchen/{field}             field ranking per country, e.g. /at/branchen/softwareentwicklung
+/anmelden                               login
+/bewertung/…                            review form steps
+/konto                                  account view
+/melden                                 report content (DSA)
+/impressum, /datenschutz, /so-funktionierts, /anonymitaet, /fuer-unternehmen, /richtlinien, /kontakt
+/en/…                                   same paths, English UI
+```
+
+```gleam
+pub fn handle(req: Request, ctx: Context) -> Response {
+  use req <- web.middleware(req, ctx)
+  case wisp.path_segments(req) {
+    ["sitemap.xml"] -> sitemap.handle(req, ctx)
+    ["robots.txt"] -> robots.handle(req)
+    ["en", ..rest] -> localized(req, Context(..ctx, lang: En), rest)
+    rest -> localized(req, Context(..ctx, lang: De), rest)
+  }
+}
+
+fn localized(req, ctx, segments) {
+  case segments, req.method {
+    [], Get -> home.handle(req, ctx)
+    ["suche"], Get -> search.handle(req, ctx)
+    ["unternehmen", slug], Get -> company.handle(req, ctx, slug)
+    [country, "branchen", field], Get ->
+      case country_config.parse(country) {
+        Ok(country) -> field.handle(req, ctx, country, field)
+        Error(_) -> not_found.handle(req, ctx)
+      }
+    ["anmelden"], Get -> auth.login_page(req, ctx)
+    ["anmelden"], Post -> auth.request_code(req, ctx)
+    ["anmelden", "code"], Post -> auth.verify_code(req, ctx)
+    ["konto", ..rest], _ -> account.handle(req, ctx, rest)
+    ["bewertung", ..rest], _ -> review_form.handle(req, ctx, rest)
+    ["melden"], _ -> report.handle(req, ctx)
+    [page], Get -> content.handle(req, ctx, page)   // impressum, datenschutz, …
+    _, _ -> not_found.handle(req, ctx)
+  }
+}
+```
+
+The admin router is mounted only on the admin listener (§6.7); the public router contains no admin routes.
+
+### 5.3 Middleware
+- `wisp.log_request` (no bodies / query strings with PII), `wisp.rescue_crashes`, `wisp.serve_static`.
+- Security headers: CSP, `Referrer-Policy: no-referrer`, HSTS.
+- CSRF: `SameSite=Lax` cookies + Origin check on every POST.
+- Language: resolved from the URL (`/en/…` → English, otherwise German). An optional banner suggests the English version based on `Accept-Language`; no automatic redirects (crawlers and shared links stay predictable).
+
+---
+
+## 6. UI, pages & routes
+
+### 6.1 How pages work
+
+- `pages/` contains **Gleam modules, not HTML files** — one module per page *type* (e.g. one `company.gleam` for all companies), holding the handler (load data, validate input) and view functions (data → Lustre `Element`).
+- Every page is rendered **per request** from the database: handler → view → `layout.page(...)` → `element.to_document_string` → `wisp.html_response`.
+- Shared shell in `layout.page(lang:, title:, description:, canonical:, body:)`:
+  - **Header**: name/logo, search box, "Bewertung schreiben", language switch (DE ↔ EN, same path).
+  - **Footer**: Impressum/Offenlegung, Datenschutz, So funktioniert's, Melden, GitHub link + deployed commit hash.
+  - Meta: `<title>`, `<meta name="description">`, canonical URL, `hreflang` alternates.
+
+**Performance**
+- Aggregates live in **materialized views** (`company_stats`, `company_field_stats`, `field_rankings`), refreshed by the job actor after publishing. Pages only read precomputed numbers; squirrel queries views like tables.
+- `Cache-Control: public, max-age=300` on public pages.
+- Content pages (Impressum etc.) are rendered once at startup and kept in memory.
+
+### 6.2 Discoverability (SEO)
+
+Server-rendered pages are fully indexable — crawlers receive complete HTML, regardless of it being generated on the fly. Requirements:
+- **Internal links**: home → fields → companies.
+- **`/sitemap.xml`** generated from the DB (all companies and country/field pages, both languages); submit to Google Search Console. `robots.txt` excludes `/anmelden`, `/bewertung/`, `/konto`, `/suche` (and their `/en/` variants).
+- **Readable, stable URLs** with German slugs: `/unternehmen/acme-gmbh`, `/at/branchen/softwareentwicklung`. URL language has little SEO weight; titles, content and `hreflang` matter more.
+- **Descriptive titles/descriptions**, e.g. "ACME GmbH – Bewerbungsprozess, Ghosting-Quote, Antwortzeiten".
+- **Canonical URLs**: filter/sort variants (`?stage=…`, `?sort=…`) point to the unfiltered page.
+- **`hreflang`** links between DE and EN versions of each page.
+
+### 6.3 Home page & search
+
+Home (`/`, `/en/`):
+- Search box (GET form → `/suche?q=…`).
+- List of fields for the default country → `/at/branchen/{field}` (country switcher once more countries are enabled).
+- A few global numbers (verified reviews, companies, overall ghosting rate).
+- Link to "How it works".
+- **No "recently reviewed" list** (would leak publication timing, undermining the random delay) — use "most reviewed" or a random selection.
+
+Search (`/suche?q=…`):
+- Postgres **`pg_trgm`** (fuzzy / typo-tolerant) + **`unaccent`** ("Muller" finds "Müller"); searches company names and aliases.
+- Plain results page; works without JS, shareable URL.
+- Later, optional: live suggestions via `<datalist>` or a few lines of JS against `/api/companies?q=`.
+
+### 6.4 Company & field pages
+
+**Company page** (`/unternehmen/{slug}`):
+- Name, website link, company-provided description (if claimed).
+- Country filter: default = site's main country, option "all countries"; per-country numbers subject to adaptive granularity.
+- Headline metrics (recency window): ghosting rate, median days to first response, median rounds, % realistic salary range up front, overall score.
+- Scores **split by outcome stage**.
+- Breakdown **by field / role / seniority** with adaptive granularity (§4.4).
+- Trend per year.
+- Review list: year, outcome, scores, text; ordered by year then `sort_key`; company replies shown under reviews.
+- Below the minimum group size: "not enough reviews yet", no numbers.
+
+**Field page** (`/{country}/branchen/{field}?sortierung=…&stufe=…&seite=…`):
+- Ranked list of companies **within one country**; sort and filter via a GET form with `<select>` (no JS).
+- Sort options: **Bayesian overall score (default)**, ghosting rate, median reply time, median rounds, % realistic salary range up front.
+- Sorting done **in Gleam** (`list.sort`) on rows from the materialized view — squirrel can't parameterize `ORDER BY` columns, and the lists are small.
+- Minimum reviews to be ranked (e.g. 5); others listed separately as "not enough reviews yet".
+- Clear direction indicators (low ghosting = good).
+- Pagination above ~50 companies.
+
+### 6.5 Review form (server-rendered, decision still open)
+
+Goal: **as short as possible by default**; details are optional.
+
+**Basic flow (3 steps):**
+
+1. **Company** — search/select; "suggest a new company" (name + domain) → admin queue. Country preset to the default (only enabled countries selectable; others → "not available yet, let us know").
+2. **Review** — *one page*:
+   - Field (+ role), experience level, applied year
+   - Outcome stage
+   - Overall score (required); speed / decorum / transparency (optional)
+   - Optional free text
+   - Buttons: **"Continue to proof"** (primary) · **"Add details (optional)"** (secondary)
+3. **Proof** — `.eml` upload (screenshot fallback), confirm & submit.
+
+**Advanced (optional) — "Add details" page** between 2 and 3:
+- Rounds, days to first response, process parts (take-home + hours/paid, assessment center, trial day, …)
+- Salary transparency (options from country config), salary band (input style from country config, e.g. AT monthly × 14) + source
+- Working hours, work mode
+- Reachable again later (e.g. a "complete your review" link on the confirmation page / in the account view) — more data without blocking submission.
+
+**Mechanics:**
+- Draft stored in DB (`status = 'draft'`, tied to account); each POST validates, saves, redirects (POST-redirect-GET). On error: same page re-rendered with messages and entered values.
+- Proof upload as `multipart/form-data`.
+- Conditional fields (e.g. take-home hours) via `<details>` or CSS `:has()` — no JS required.
+- Drafts survive closing the tab; abandoned drafts expire (job actor).
+
+**Why server forms first:**
+- Validation must happen on the server anyway → one place instead of two.
+- No JSON API, codecs, or client build.
+- Native browser behavior for uploads, errors, back button; works without JS; good accessibility.
+
+**When a Lustre client would pay off:** live validation, autocomplete, dynamic fields, preview. Can be added later as a component for a single step, reusing validation from `shared`.
+
+### 6.6 Accounts
+
+- `/anmelden` (email → code → session); account view at `/konto`.
+- Minimal account view: own reviews with status (pending / verified / published / rejected + admin comment / disputed), edit, delete, "add details". This replaces email notifications about review status.
+
+### 6.7 Admin area
+
+**Not reachable from the internet:**
+- Separate mist listener bound to **`127.0.0.1:8001`**, serving only the admin router. The public listener has no admin routes (`/admin` → 404).
+- Access via **SSH tunnel**: `ssh -L 8001:localhost:8001 server` → `http://localhost:8001`. SSH key = primary authentication. (Alternative: WireGuard/Tailscale.)
+
+**Defense in depth inside:**
+- Login with the normal OTP flow, restricted to accounts whose `email_hmac` is listed in `ADMIN_EMAIL_HMACS` (the env var says *who* is admin; it is not a password).
+- Short admin session lifetime.
+- **Audit log** table for every admin action (verify, reject, remove, approve company, resolve report/dispute).
+- Proofs cannot be decrypted on the server anyway (private key stays on admin's machine).
+
+**Admin pages:** verification queue, company/domain/alias approvals, reports (DSA), disputes, company claims & replies, audit log.
+
+### 6.8 Content pages
+
+Lustre views via the same layout; long text loaded from `priv/content/{de,en}/*.md|*.dj` and rendered once at startup (Markdown/Djot parser package, e.g. `jot` — check current options).
+
+| Page | Route (DE; EN under `/en/…`) | Notes |
+|---|---|---|
+| Impressum / Offenlegung | `/impressum` | Legally required (AT: ECG + §25 MedienG); linked in every footer |
+| Privacy policy | `/datenschutz` | Names processors (email provider, hosting) |
+| How verification works | `/so-funktionierts` | DKIM in plain words, what is stored, how long, disputes — key trust page |
+| How anonymity works | `/anonymitaet` | Bucketing, delay, min group sizes, link to source |
+| Report content (DSA) | `/melden` | Form → `reports` table + admin notification |
+| For companies | `/fuer-unternehmen` | Dispute, reply, claim profile — links to forms |
+| Review guidelines | `/richtlinien` | No names; opinions vs. factual claims |
+| Contact | `/kontakt` | Incl. GDPR requests |
+
+### 6.9 Languages (German & English)
+
+Most users are German speakers, but there are international positions and companies with offices in Austria/Germany.
+
+- **German is the default, without prefix**; English under **`/en/`**. Path segments and slugs are **German in both languages** (`/unternehmen/acme-gmbh` ↔ `/en/unternehmen/acme-gmbh`) → one set of routes, trivial language switch, simple `hreflang`.
+- No umlauts in URLs (`fuer`, `anonymitaet`) — encoded umlauts look broken when shared.
+- No automatic language redirects; optional banner "This page is available in English" based on `Accept-Language`. The language switch keeps the current path.
+- `Context` carries `lang`; UI strings via `i18n.t(lang, key)`; a Gleam module per language with a `case` over keys (compiler catches missing translations if keys are a custom type).
+- **Enum labels** (outcome stages, buckets, fields, roles) translated in `i18n`; stored values stay language-neutral.
+- **Content pages** in both languages; for Impressum/privacy the **German version is authoritative**, English marked as translation.
+- **Review text** is not translated; store `body_lang` (default: UI language, changeable) and label reviews with their language. Optional filter "only reviews in my language".
+- **Emails** (login codes) sent in the language of the page the request came from — no stored preference needed.
+- Numbers/currency formatted per locale (`60.000 €` vs `€60,000`); currency comes from the review's country config.
+
+---
+
+## 7. Data model
+
+```sql
+create table companies (
+  id bigint generated always as identity primary key,
+  slug text unique not null,
+  name text not null,
+  approved boolean not null default false
+);
+
+create table company_domains (
+  domain text primary key,
+  company_id bigint not null references companies(id)
+);
+
+create table fields (
+  id serial primary key,
+  slug text unique not null,
+  name text not null
+);
+
+create table roles (
+  id serial primary key,
+  field_id int not null references fields(id),
+  slug text not null,
+  name text not null,
+  unique (field_id, slug)
+);
+
+create table accounts (
+  id bigint generated always as identity primary key,
+  email_hmac bytea unique not null,
+  created_at timestamptz not null default now()
+);
+
+create type outcome_stage as enum (
+  'ghosted','withdrew','rejected_no_interview','rejected_after_screening',
+  'rejected_after_interviews','offer_declined','hired'
+);
+create type review_status as enum
+  ('draft','pending','verified','scheduled','published','rejected','disputed','removed');
+create type lang as enum ('de','en');
+create type experience_level as enum
+  ('student_intern','entry','mid','senior','lead_principal');
+create type salary_source as enum ('posting','interview','offer');
+create type salary_transparency as enum (     -- most → least transparent, see §2.1.2
+  'range_in_ad','minimum_only','before_interview','when_asked','at_offer','never');
+create type working_hours as enum ('full_time','part_time','flexible');
+create type work_mode as enum ('remote','hybrid','on_site');
+
+create table reviews (
+  id bigint generated always as identity primary key,
+  account_id bigint not null references accounts(id),
+  company_id bigint not null references companies(id),
+  field_id int not null references fields(id),
+  role_id int references roles(id),
+  experience experience_level not null,
+  country char(2) not null default 'AT',       -- ISO 3166-1; only enabled countries accepted (app validation)
+  applied_year smallint not null,              -- year only, never finer
+  outcome_stage outcome_stage not null,
+  score_overall smallint not null check (score_overall between 1 and 5),
+  score_speed smallint, score_decorum smallint, score_transparency smallint,
+  rounds smallint, days_to_first_response int,
+  had_take_home boolean, take_home_hours smallint, take_home_paid boolean,
+  had_assessment_center boolean, had_trial_day boolean,
+  salary_transparency salary_transparency,
+  salary_min int,                               -- band lower bound, annual, country currency
+  salary_max int,                               -- band upper bound (bounds, not band index → survives config changes)
+  salary_source salary_source,
+  working_hours working_hours,
+  work_mode work_mode,
+  body text,
+  body_lang lang,                               -- language of the free text
+  admin_note text,                              -- optional, never displayed
+  status review_status not null default 'pending',
+  publish_after timestamptz,                    -- random delay
+  sort_key double precision not null default random(), -- random order within a year
+  created_at timestamptz not null default now() -- internal only, never displayed
+);
+-- Note: role must belong to the review's field (enforce via app validation or composite FK).
+
+create table proofs (
+  review_id bigint primary key references reviews(id) on delete cascade,
+  message_id_hmac bytea unique,
+  dkim_domain text,
+  method text not null,              -- 'dkim' | 'manual'
+  ciphertext bytea not null,          -- age-encrypted; unreadable by server
+  expires_at timestamptz not null
+);
+
+create table login_codes (
+  email_hmac bytea not null,
+  code_hash bytea not null,
+  expires_at timestamptz not null,
+  attempts smallint not null default 0
+);
+
+create table company_replies (
+  review_id bigint primary key references reviews(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table reports (                      -- DSA notices & disputes
+  id bigint generated always as identity primary key,
+  review_id bigint references reviews(id),
+  kind text not null,                       -- 'dsa_notice' | 'company_dispute' | 'other'
+  reason text not null,
+  contact text,                             -- reporter contact, deleted after resolution
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+
+create table admin_audit (
+  id bigint generated always as identity primary key,
+  action text not null,                     -- verify, reject, remove, approve_company, …
+  target text not null,
+  comment text,
+  created_at timestamptz not null default now()
+);
+
+-- Materialized views refreshed by the job actor after publishing:
+-- company_stats (per company and per company+country),
+-- company_field_stats, field_rankings (per country + field)
+```
+
+Search setup:
+
+```sql
+create extension if not exists pg_trgm;
+create extension if not exists unaccent;
+create index companies_name_trgm on companies using gin (name gin_trgm_ops);
+```
+
+Example aggregate query (squirrel file):
+
+```sql
+-- Average scores per outcome stage, only for groups with >= 3 reviews.
+select
+  outcome_stage,
+  count(*)::int as n,
+  avg(score_overall)::float as overall,
+  avg(score_speed)::float as speed,
+  percentile_cont(0.5) within group (order by days_to_first_response)::float as median_days
+from reviews
+where company_id = $1 and status = 'published'
+group by outcome_stage
+having count(*) >= 3
+```
+
+Review listing order:
+
+```sql
+select ... from reviews
+where company_id = $1 and status = 'published'
+order by applied_year desc, sort_key   -- never by created_at / publish time
+```
+
+---
+
+## 8. Key flows
+
+### 8.1 Login (OTP)
+1. User enters email → `email_hmac` computed.
+2. 6-digit code from `crypto.strong_random_bytes`; store hash, 10 min expiry.
+3. Send code via email provider (email exists only in memory for this request).
+4. Verify: constant-time compare, max 5 attempts → signed session cookie (`wisp.Signed`) with account id.
+
+### 8.2 Review submission & proof
+Form flow: see §6.5. Proof handling:
+```
+multipart upload (size limit, message/rfc822 only)
+  → shellout: python3 scripts/dkim_verify.py <tmp>   → {valid, d_domain, date, message_id}
+  → company_domains lookup → auto-pass or manual queue
+  → message_id_hmac uniqueness check
+  → shellout: age -r <pubkey> < tmp → proofs.ciphertext
+  → delete temp file
+  → status: verified → scheduled (publish_after = now() + random 1–4 weeks)
+```
+
+### 8.3 Background jobs (`gleam_otp` actor, every ~5 min, idempotent)
+- Publish: `scheduled` → `published` when `publish_after < now()`.
+- Ghost cutoff (if early-start reviews are supported).
+- Refresh materialized stats views after publishing.
+- Delete expired proofs, login codes and abandoned drafts.
+- Upgrade to `grind` only if durable queued jobs with retries become necessary.
+
+### 8.4 Email
+- Single module: `email.send(Email(to, subject, text)) -> Result(Nil, SendError)`.
+- **Production**: `zeptomail` package (request builder) + `gleam_httpc` over HTTPS (certificate-verified; nothing to strip).
+- **Development**: `gcourier.dev_server()` to capture and view emails locally.
+- **Not using gcourier SMTP in production for now**: its STARTTLS is opportunistic (strippable) and uses `mug.DangerouslyDisableVerification` (no certificate check). Possible upstream PR: require STARTTLS, verify certificate + hostname, support implicit TLS (465), return errors instead of `let assert`.
+- Rejected options: `gleam_sendgrid` (retired → `sendgriddle`; US provider), `plunk` (marketing platform, contact lists; self-host still needs AWS SES).
+- Provider settings: **disable open/click tracking**, sign DPA, shortest log retention, minimal content (no company names in emails — "log in to see your review status").
+- Sending domain: configure **SPF, DKIM, DMARC** (start `p=none`, then `p=quarantine`).
+
+---
+
+## 9. Legal considerations — *not legal advice; consult a lawyer familiar with Austrian media law before launch*
+
+### 9.1 Austria first
+
+Operated from Vienna under (probably) a `.at` domain → **Austrian law applies primarily**.
+
+- **Impressum / Offenlegung**: Austrian requirements (E-Commerce-Gesetz §5, Mediengesetz §25) instead of the German Impressum. Exposes operator name/address — consider a legal entity later.
+- Review-platform liability and disclosure of reviewer identity have their **own Austrian case law**; the German rulings below don't bind Austrian courts, though similar reasoning is plausible.
+- **Salary in job ads**: in Austria, ads must state the minimum salary (Gleichbehandlungsgesetz, since 1 March 2011) and any willingness to pay more → reflected in the salary transparency scale (§2.1.2).
+- **GDPR** and **DSA** apply equally in AT and DE (Austrian supervisory authority: Datenschutzbehörde).
+
+### 9.2 German case law (relevant once German companies/reviews are included)
+
+- **Employer review portals** (OLG Hamburg 7 W 11/24 (2024), LG Hamburg 2025, OLG Hamburg 7 U 33/25 (Dec 2025), OLG Zweibrücken (2026)): if a company disputes that a business contact existed, the platform may have to let the company verify the proof or remove the review. Courts differ on whether the reviewer's identity must be disclosed; some accept anonymized proof. → Drives proof retention (§3.3) and the dispute flow (§3.4) regardless of country.
+
+### 9.3 General
+
+- Factual claims are riskier than opinions → favor structured fields.
+- **Neutrality**: never sell anything affecting review display/ranking.
+- **Privacy policy** (GDPR), naming processors (email provider, hosting).
+- **DSA** notice-and-action mechanism for reporting content.
+- No naming of individual HR employees.
+- Logos: avoid initially; company names for identification are fine.
+
+---
+
+## 10. Open source & privacy
+
+### 10.1 Secrets
+- Never committed: `SECRET_KEY_BASE`, `EMAIL_HMAC_KEY`, `DATABASE_URL`, mail API key. `age` private key never on server or in repo.
+- `.env` gitignored, `.env.example` with placeholders.
+- GitHub secret scanning **with push protection**; optional `gitleaks` pre-commit hook.
+- Leaked secret → **rotate**, history rewrite is not enough.
+
+### 10.2 Design assumptions
+- Attackers know the code → anonymity must not rely on secret algorithms (Kerckhoffs).
+- Keyed HMAC (not plain hashes) for emails and Message-IDs → a DB dump alone reveals nothing.
+- Spam/moderation thresholds in config, not code.
+
+### 10.3 Data hygiene
+- Only synthetic test data: self-signed DKIM test key, fake domains (`example.test`), fake companies.
+- No DB dumps/backups inside the project directory.
+- No PII in logs (emails, IPs, bodies, filenames); short log retention.
+
+### 10.4 Channels
+- Issue template warning against posting personal data.
+- `SECURITY.md` + GitHub private vulnerability reporting.
+- Disputes, takedowns, legal notices, GDPR requests → private channel on the site, never GitHub issues.
+
+### 10.5 Supply chain & CI
+- Careful review of PRs touching auth, upload, hashing, logging.
+- No production secrets in CI; no `pull_request_target` with secrets; no printing env in logs.
+- Deploy only from own machine or a protected GitHub environment.
+- Commit `manifest.toml`; Dependabot alerts on.
+
+### 10.6 Other
+- Commit with GitHub `noreply` email.
+- License: **AGPL-3.0** (forks running as a service must publish changes).
+- Show deployed commit hash in the footer; publish a plain-language "how anonymity works" page.
+
+---
+
+## 11. Stack summary
+
+| Layer | Choice |
+|---|---|
+| Language/runtime | Gleam on BEAM (server); Gleam → JS only if a client component is added |
+| HTTP | `mist`, `wisp` (v2, includes `wisp/wisp_mist`) |
+| Views | `lustre` server-rendered; optional `lustre` client component(s) for the review form later |
+| Build | `lustre_dev_tools` (Tailwind optional; plain CSS fine) |
+| Database | PostgreSQL (+ `pg_trgm`, `unaccent`, materialized views), `pog`, `squirrel`, `cigogne` |
+| Content pages | Markdown/Djot parser (e.g. `jot`), rendered at startup |
+| i18n | own `i18n` module (DE/EN), no package needed |
+| Countries | own `country_config` module (AT at launch) |
+| Crypto | `gleam_crypto` (HMAC, random); `age` CLI (proofs, backups) |
+| DKIM | `dkimpy` via `shellout` |
+| Email | `zeptomail` + `gleam_httpc` (prod), `gcourier` dev server (dev) |
+| Jobs | `gleam_otp` actor (later maybe `grind`) |
+| Config | `envoy` |
+| Utils | `gleam_json`, `gleam_time`, `simplifile` |
+| Tests | `gleeunit`, `wisp/testing`, Lustre test modules, docker-compose Postgres |
+| Ops | Docker, Caddy, Hetzner (EU), restic/rclone backups |
+
+### 11.1 Configuration (env vars)
+`DATABASE_URL`, `SECRET_KEY_BASE`, `EMAIL_HMAC_KEY`, `PROOF_AGE_RECIPIENT`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`, `MIN_GROUP_SIZE`, `PUBLISH_DELAY_DAYS_MIN`, `PUBLISH_DELAY_DAYS_MAX`, `MAIL_MODE` (dev/prod), `ADMIN_EMAIL_HMACS`, `ADMIN_PORT` (default 8001, bound to 127.0.0.1), `DEFAULT_COUNTRY` (AT), `ENABLED_COUNTRIES` (AT)
+
+---
+
+## 12. Testing
+
+- `gleeunit` unit tests (shared validation, HMAC/OTP logic).
+- `wisp/testing` for route tests without a running server.
+- Lustre test modules for views (e.g. "hidden below min group size").
+- DB tests against docker-compose Postgres inside rolled-back transactions.
+- DKIM fixtures signed with a test key.
+
+---
+
+## 13. Deployment & operations
+
+- **Dockerfile** (multi-stage): build with `gleam export erlang-shipment` (optional client built into `priv/static` first); runtime image with Erlang, `python3` + `dkimpy`, `age`.
+- **Host**: single small Hetzner VPS, Docker Compose (`app`, `postgres`, `caddy`); Caddy handles TLS automatically and proxies only the public port. The admin port is bound to localhost and reached via SSH tunnel.
+- **Migrations**: cigogne on startup or as a deploy step.
+- **Backups**: nightly `pg_dump` → `age` (separate key from proofs) → off-site (Storage Box / object storage) via restic/rclone. Test restores.
+- **Deploy**: build image → GHCR → `docker compose pull && docker compose up -d`.
+
+### Dev workflow
+```sh
+docker compose up -d postgres
+cd server && gleam run -m cigogne up && gleam run -m squirrel
+# only if a client component exists:
+# cd ../client && gleam run -m lustre/dev build --outdir=../server/priv/static
+cd ../server && gleam run
+```
+Wrap in a `justfile`/`Makefile`: `dev`, `sql`, `migrate`, `test`, `build`.
+
+---
+
+## 14. Roadmap
+
+1. Data model & migrations.
+2. Layout, i18n module (DE/EN), content pages.
+3. OTP login with hashed emails, minimal account view.
+4. Review form (basic 3 steps, then "add details") + `.eml` upload + DKIM verification (manual fallback).
+5. Server-rendered home, search, company & field pages with stage breakdown, rankings and min group size; sitemap.
+6. Admin listener + SSH tunnel: verification queue, approvals, reports, dispute flow, audit log; encrypted proof storage with auto-expiry.
+7. Legal pages (Impressum/Offenlegung, Datenschutz, DSA reporting), consultation with an Austrian media-law lawyer.
+8. User testing in Vienna (Austria only), then launch in one niche (e.g. tech jobs in Germany) to reach meaningful review density.
+
+---
+
+## 15. Open questions
+
+- Exact proof retention period (12 vs 24 months) — confirm with lawyer.
+- Fixed list of fields and roles per field (own list vs. ESCO/ISCO top level).
+- Final salary band boundaries for AT (10k steps proposed); input as monthly × 14 or annual.
+- Whether to switch to half-years if mid-year process changes should be visible.
+- Length of the recency window for headline scores (2 vs 3 years).
+- Whether to support "start review now, confirm ghosting later".
+- Exact minimum group size (3 vs 5).
+- Company profile claiming & verification process.
+- Eventual migration of email to SMTP if gcourier TLS is fixed upstream.
+- Review form: stay with server-rendered forms or add a Lustre client component (leaning SSR).
+- Exact split of fields between the basic review page and "add details".
+- When to enable further countries (DE likely next; CH only with someone who knows the market).
+- Domain: `.at` (planned: `stell-mich-nicht-so-an.at`) vs. additionally `.de`; availability and trademark check for the name pending.
+- Funding (see §16).
+
+---
+
+## 16. Name, domain, costs & funding
+
+### 16.0 Name & branding
+
+**Name: "Stell mich nicht so an!"** — a play on *"Stell dich nicht so an"* ("don't make such a fuss") and *"stell mich an"* ("hire me"): the applicant talking back. Understood in both Austria and Germany.
+
+- **Tagline** directly under the logo to signal seriousness (the name gets attention, the tagline builds credibility with HR):
+  - DE: *"Verifizierte Bewertungen von Bewerbungsprozessen"*
+  - EN: *"Honest, verified reviews of how companies treat applicants"*
+- **No English name** — the pun doesn't translate. One brand for both languages; `/en/` pages keep the German name and logo with the English tagline (like "willhaben" or "Kununu"). Possible English marketing name only if the site grows internationally (ideas: *Don't Ghost Me* / `dontghost.me`, *Hire Me Properly*).
+- Short "About the name" explanation on the about/how-it-works page (some may first read it as a typo of "Stell *dich*…").
+
+### 16.1 Domain
+
+- **Main domain (planned): `stell-mich-nicht-so-an.at`**; also register **`stellmichnichtsoan.at`** (without hyphens) and redirect it to the main domain — people will type both, and hyphens are awkward to say aloud.
+- Before committing: check availability at nic.at and search trademark registers (Austrian Patent Office, EUIPO) for similar names in job-related services.
+- **`.at`** signals "aimed at Austria" to search engines — ideal for the Vienna pilot; can still rank in Germany, somewhat weaker.
+- Moving domains later works with permanent (301) redirects but costs ranking temporarily. If DACH-wide is the long-term goal, registering the `.de` too (redirecting to the main domain) is cheap protection for the name.
+
+### 16.2 Running costs (rough)
+- Domain: a few euros per year each.
+- Small Hetzner VPS: a few euros per month (+ Storage Box for backups).
+- Transactional email: negligible at expected volume.
+- **LLM subscription**: likely needed, roughly in the range of a monthly chat/coding subscription (check current pricing). **Development only**: coding assistance, reviews of code, docs and translations (DE/EN content pages, UI strings). No user data is processed by an LLM.
+- Main costs: own time and a lawyer consultation.
+
+### 16.3 Funding options
+- **netidee** (Internet Stiftung, the foundation behind the `.at` registry): funds open-source projects that contribute to the internet in Austria; results must be published openly. Call 21 (2026) had €300k total, submissions until 7 July 2026 → next call likely spring 2027. Funded projects publish quarterly progress blogs and document costs.
+- **AK Wien Digifonds** (Arbeiterkammer Vienna): funds digitalisation projects from the employees' perspective — strong thematic fit; also a potential partner (legal expertise, publicity, credibility). Structure was recently reorganised → check current calls (digifonds@akwien.at).
+- **Prototype Fund** (Germany): open-source funding, but aimed at people based in Germany.
+- A working prototype from the Vienna user testing strengthens any application.
+
+---
+
+## References
+
+- Lustre announcements: https://lustre.hexdocs.pm/announcements.html
+- Wisp: https://wisp.hexdocs.pm/
+- pog: https://pog.hexdocs.pm/
+- squirrel: https://hexdocs.pm/squirrel/
+- cigogne: https://cigogne.hexdocs.pm/
+- zeptomail (Gleam): https://hexdocs.pm/zeptomail
+- gcourier: https://gcourier.hexdocs.pm/
+- OLG Hamburg 7 W 11/24 overview: https://dejure.org/dienste/vernetzung/rechtsprechung?Text=7+W+11%2F24
+- OLG Hamburg 7 U 33/25: https://dejure.org/dienste/vernetzung/rechtsprechung?Text=7+U+33%2F25
+- WKO — minimum salary in Austrian job ads: https://www.wko.at/oe/einstellen/angabe-mindestentgelts-stelleninserat
+- netidee: https://www.netidee.at/
+- AK Wien Digifonds: https://wien.arbeiterkammer.at/digifonds
