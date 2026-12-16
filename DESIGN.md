@@ -54,7 +54,7 @@ Only the bucket is stored, never the exact value (what isn't collected can't lea
 
 - **Salary**: bands defined **per country** in the country config (currency + boundaries; e.g. AT: annual EUR, `<30k` · `30–40k` · … in 10k steps … · `>120k`). Wider buckets at the extremes because rare values identify. "Prefer not to say" = no value. The form may ask in the locally usual way (AT: monthly gross × 14) and convert to the annual band.
   - The **band's bounds** (`salary_min`, `salary_max`) are stored, not a band index → old reviews keep their meaning when band definitions change.
-- **Experience**: `StudentIntern` · `Entry` (0–2 y) · `Mid` (3–5 y) · `Senior` (6–10 y) · `LeadPrincipal` (10+ y).
+- **Experience**: `StudentIntern` · `Entry` (0–2 y) · `Mid` (3–5 y) · `Senior` (6–9 y) · `LeadPrincipal` (10+ y).
 - **Job title** → decomposed: "Senior Backend Engineer (Payments Platform)" becomes *Software Engineering → Backend → Senior*; identifying details are dropped.
 - **Date** → year only.
 
@@ -94,10 +94,12 @@ Headline metric everywhere: **"% realistic salary range up front"** (`range_in_a
 
 ### 2.3 Companies
 
-- Identified by **domain** (ties into DKIM verification); alias table for multiple domains / ATS senders.
+- Identified by **domain** (ties into DKIM verification); `company_domains` holds the company's own domains (one domain → one company).
+- **ATS senders** are kept separately (`ats_domains` + `company_ats_senders`): an ATS domain such as `myworkday.com` signs for many companies, so it can never map to a single company by itself (see §3.1).
 - New companies require admin approval.
 - Profile: name + reviews. Logos avoided initially (trademark risk). Description only if submitted by the company when claiming its profile.
-- **Right of reply**: companies may publicly respond to reviews.
+- **Claiming a profile**: a company representative logs in with the normal OTP flow using an address **at one of the company's domains**; the successful login proves control of the domain. Stored as a `company_claims` row (account + verified domain), admin-approved. Details still open (§15).
+- **Right of reply**: companies with an approved claim may publicly respond to reviews; each reply references the claim it was posted under.
 - **Companies are global**: ACME in Vienna and ACME in Munich are one company (identified by domain); the country lives on the review.
 
 ### 2.4 Countries & country config
@@ -152,11 +154,13 @@ pub fn config(country: Country) -> CountryConfig {
 
 1. User downloads the original application email (Gmail "Show original → Download", Outlook/Thunderbird export).
 2. Server verifies the **DKIM signature**, extracts signing domain, date, subject, Message-ID.
-3. Signing domain matches company → **auto-pass**; otherwise → manual queue.
-4. `HMAC(Message-ID)` stored → one proof can back only one review (dedup).
+3. Signing domain is in `company_domains` for the reviewed company → **auto-pass**; signing domain is a known ATS domain and the DKIM-covered sender (From address / subdomain) matches a curated `company_ats_senders` entry for that company → **auto-pass**; otherwise → manual queue.
+4. `HMAC(Message-ID)` stored in `proof_fingerprints` → one email can back only one review, ever (dedup). Fingerprints are kept independently of proofs and reviews, so they survive proof expiry and review deletion (prevents delete-and-resubmit). They contain no link to a review or account.
 
 Caveats:
-- ATS platforms (Workday, Greenhouse, Personio, SuccessFactors) sign with their own domain → maintain a hand-curated mapping.
+
+- ATS platforms (Workday, Greenhouse, Personio, SuccessFactors) sign with their own domain → ATS domains alone never auto-pass; sender patterns per company are hand-curated (admin adds them when resolving manual-queue items).
+- Only trust headers covered by the DKIM signature (`h=` tag) for matching.
 - Ghosted applicants only have the auto-confirmation — acceptable for outcome `Ghosted`.
 - Prefer late-stage emails (rejection, offer, interview invite) as proof.
 
@@ -242,33 +246,46 @@ Admin laptop ──ssh -L 8001:localhost:8001──> admin listener
 
 ### 5.1 Repository layout
 
+**One Gleam project (Erlang target).** No `shared/` or `client/` package — without a client app there is nothing to share between targets.
+
 ```
 /
-├─ shared/        Gleam, Erlang + JS targets: domain types, validation, JSON codecs
-├─ server/        Erlang target
-│  ├─ src/server/
-│  │  ├─ router.gleam       public routes
-│  │  ├─ admin_router.gleam admin routes (admin listener only)
-│  │  ├─ web.gleam          Context + middleware
-│  │  ├─ layout.gleam       shared page shell (head, header, footer)
-│  │  ├─ i18n.gleam         Lang type, t(lang, key), enum labels
-│  │  ├─ country_config.gleam  per-country currency, salary input/bands, options (§2.4)
-│  │  ├─ pages/             one module per page TYPE (handler + views):
-│  │  │                     home, search, company, field, review_form,
-│  │  │                     content, report, sitemap, admin/…
-│  │  ├─ auth.gleam         OTP + sessions
-│  │  ├─ proof.gleam        upload → DKIM → encrypt
-│  │  ├─ email.gleam        single send() abstraction
-│  │  ├─ jobs.gleam
-│  │  └─ sql/               *.sql → squirrel generates sql.gleam
-│  ├─ priv/migrations/      cigogne
-│  ├─ priv/static/          CSS, (optional) compiled client JS
-│  ├─ priv/content/{de,en}/ long-form pages (Impressum, Datenschutz, So funktioniert's…) as Markdown/Djot
-│  └─ scripts/dkim_verify.py
-├─ client/        JS target: optional Lustre component(s) for the review form
-├─ docker-compose.yml       Postgres for dev
+├─ gleam.toml
+├─ manifest.toml
+├─ src/
+│  ├─ app.gleam                  main: config, supervisor, public + admin listeners
+│  └─ app/
+│     ├─ domain/                 PURE: review types, outcome stages, buckets,
+│     │                          salary transparency scale, validation
+│     ├─ country_config.gleam    PURE: per-country currency, salary input/bands, options (§2.4)
+│     ├─ i18n.gleam              Lang type, t(lang, key), enum labels (pure parts)
+│     ├─ router.gleam            public routes
+│     ├─ admin_router.gleam      admin routes (admin listener only)
+│     ├─ web.gleam               Context + middleware
+│     ├─ layout.gleam            page shell (head, header, footer)
+│     ├─ pages/                  one module per page TYPE (handler + views):
+│     │                          home, search, company, field, review_form,
+│     │                          account, content, report, sitemap, admin/…
+│     ├─ auth.gleam              OTP + sessions
+│     ├─ proof.gleam             upload → DKIM → encrypt
+│     ├─ email.gleam             single send() abstraction
+│     ├─ jobs.gleam              periodic job actor
+│     └─ sql/                    *.sql → squirrel generates sql.gleam
+├─ priv/
+│  ├─ migrations/                cigogne
+│  ├─ static/                    CSS (+ JS only if a client component is ever added)
+│  └─ content/{de,en}/           long-form pages (Impressum, Datenschutz, So funktioniert's…) as Markdown/Djot
+├─ scripts/dkim_verify.py
+├─ test/
+├─ docker-compose.yml            Postgres for dev
 └─ Dockerfile
 ```
+
+**Rule for `domain/`, `country_config` and pure `i18n` parts:** no server-specific imports (no `wisp`, `pog`, `mist`, `simplifile`, no FFI) — only `gleam_stdlib` and target-independent packages. Benefits:
+- Validation is pure functions (input → `Result`), testable with `gleeunit` without DB or HTTP.
+- These modules would also compile to JavaScript: if a Lustre client component is ever added (§6.5), `domain/` moves into a `shared/` package without rewriting.
+
+Squirrel's generated row types (`sql.gleam`) describe database rows; `domain/` describes concepts. Handlers convert between them.
 
 ### 5.2 Routing (sketch)
 
@@ -422,7 +439,7 @@ Goal: **as short as possible by default**; details are optional.
 - No JSON API, codecs, or client build.
 - Native browser behavior for uploads, errors, back button; works without JS; good accessibility.
 
-**When a Lustre client would pay off:** live validation, autocomplete, dynamic fields, preview. Can be added later as a component for a single step, reusing validation from `shared`.
+**When a Lustre client would pay off:** live validation, autocomplete, dynamic fields, preview. Can be added later as a component for a single step, reusing validation from `domain/` (which then moves into a `shared/` package, see §5.1).
 
 ### 6.6 Accounts
 
@@ -438,7 +455,7 @@ Goal: **as short as possible by default**; details are optional.
 **Defense in depth inside:**
 - Login with the normal OTP flow, restricted to accounts whose `email_hmac` is listed in `ADMIN_EMAIL_HMACS` (the env var says *who* is admin; it is not a password).
 - Short admin session lifetime.
-- **Audit log** table for every admin action (verify, reject, remove, approve company, resolve report/dispute).
+- **Audit log** table for every admin action (verify, reject, remove, approve company, resolve report/dispute), recording which admin account acted.
 - Proofs cannot be decrypted on the server anyway (private key stays on admin's machine).
 
 **Admin pages:** verification queue, company/domain/alias approvals, reports (DSA), disputes, company claims & replies, audit log.
@@ -484,9 +501,21 @@ create table companies (
   approved boolean not null default false
 );
 
-create table company_domains (
+create table company_domains (           -- the company's own domains only
   domain text primary key,
   company_id bigint not null references companies(id)
+);
+
+create table ats_domains (               -- DKIM signing domains of ATS platforms
+  domain text primary key,               -- e.g. 'myworkday.com'
+  name text not null                     -- e.g. 'Workday'
+);
+
+create table company_ats_senders (       -- hand-curated: which ATS sender belongs to which company
+  ats_domain text not null references ats_domains(domain),
+  sender_pattern text not null,          -- e.g. From address or subdomain 'acme.myworkday.com'
+  company_id bigint not null references companies(id),
+  primary key (ats_domain, sender_pattern)
 );
 
 create table fields (
@@ -548,7 +577,7 @@ create table reviews (
   body text,
   body_lang lang,                               -- language of the free text
   admin_note text,                              -- optional, never displayed
-  status review_status not null default 'pending',
+  status review_status not null default 'draft',
   publish_after timestamptz,                    -- random delay
   sort_key double precision not null default random(), -- random order within a year
   created_at timestamptz not null default now() -- internal only, never displayed
@@ -557,22 +586,41 @@ create table reviews (
 
 create table proofs (
   review_id bigint primary key references reviews(id) on delete cascade,
-  message_id_hmac bytea unique,
   dkim_domain text,
   method text not null,              -- 'dkim' | 'manual'
   ciphertext bytea not null,          -- age-encrypted; unreadable by server
   expires_at timestamptz not null
 );
 
+create table proof_fingerprints (     -- dedup; outlives proofs and reviews, no link to either
+  message_id_hmac bytea primary key
+);
+
 create table login_codes (
-  email_hmac bytea not null,
+  email_hmac bytea primary key,       -- one active code per address; a new request replaces it
   code_hash bytea not null,
   expires_at timestamptz not null,
   attempts smallint not null default 0
 );
 
+create table login_requests (         -- rate limiting of code requests (§8.1)
+  email_hmac bytea not null,
+  requested_at timestamptz not null default now()
+);
+create index login_requests_email on login_requests (email_hmac, requested_at);
+
+create table company_claims (
+  id bigint generated always as identity primary key,
+  company_id bigint not null references companies(id),
+  account_id bigint not null references accounts(id),
+  verified_domain text not null,      -- domain of the address used for the OTP login
+  status text not null default 'pending', -- 'pending' | 'approved' | 'revoked'
+  created_at timestamptz not null default now()
+);
+
 create table company_replies (
   review_id bigint primary key references reviews(id) on delete cascade,
+  claim_id bigint not null references company_claims(id),
   body text not null,
   created_at timestamptz not null default now()
 );
@@ -589,6 +637,7 @@ create table reports (                      -- DSA notices & disputes
 
 create table admin_audit (
   id bigint generated always as identity primary key,
+  admin_account_id bigint not null references accounts(id),
   action text not null,                     -- verify, reject, remove, approve_company, …
   target text not null,
   comment text,
@@ -611,7 +660,8 @@ create index companies_name_trgm on companies using gin (name gin_trgm_ops);
 Example aggregate query (squirrel file):
 
 ```sql
--- Average scores per outcome stage, only for groups with >= 3 reviews.
+-- Average scores per outcome stage, only for groups with >= MIN_GROUP_SIZE reviews.
+-- $2 = MIN_GROUP_SIZE from config; never hardcode the threshold in SQL.
 select
   outcome_stage,
   count(*)::int as n,
@@ -621,7 +671,7 @@ select
 from reviews
 where company_id = $1 and status = 'published'
 group by outcome_stage
-having count(*) >= 3
+having count(*) >= $2
 ```
 
 Review listing order:
@@ -638,27 +688,30 @@ order by applied_year desc, sort_key   -- never by created_at / publish time
 
 ### 8.1 Login (OTP)
 1. User enters email → `email_hmac` computed.
-2. 6-digit code from `crypto.strong_random_bytes`; store hash, 10 min expiry.
-3. Send code via email provider (email exists only in memory for this request).
-4. Verify: constant-time compare, max 5 attempts → signed session cookie (`wisp.Signed`) with account id.
+2. **Rate limit** code requests per `email_hmac` (e.g. max 3 per 15 min, 10 per day, via `login_requests`); otherwise re-requesting codes would bypass the attempt limit. Same neutral response whether or not the limit was hit or the account exists. Old `login_requests` rows are deleted by the job actor.
+3. 6-digit code from `crypto.strong_random_bytes`; store hash, 10 min expiry; replaces any previous code for that address.
+4. Send code via email provider (email exists only in memory for this request).
+5. Verify: constant-time compare, max 5 attempts per code → signed session cookie (`wisp.Signed`) with account id.
 
 ### 8.2 Review submission & proof
 Form flow: see §6.5. Proof handling:
 ```
-multipart upload (size limit, message/rfc822 only)
-  → shellout: python3 scripts/dkim_verify.py <tmp>   → {valid, d_domain, date, message_id}
-  → company_domains lookup → auto-pass or manual queue
-  → message_id_hmac uniqueness check
+multipart upload (size limit, message/rfc822 only) → temp file on tmpfs (RAM only)
+  → shellout: python3 scripts/dkim_verify.py <tmp>   → {valid, d_domain, from, date, message_id}
+  → company_domains / company_ats_senders lookup → auto-pass or manual queue
+  → proof_fingerprints insert (fails on duplicate → reject)
   → shellout: age -r <pubkey> < tmp → proofs.ciphertext
   → delete temp file
   → status: verified → scheduled (publish_after = now() + random 1–4 weeks)
 ```
 
+Plaintext proofs must never reach persistent disk: the upload temp directory is a **tmpfs** mount in the container (wisp's temp directory points there), and it is cleaned on crash/restart.
+
 ### 8.3 Background jobs (`gleam_otp` actor, every ~5 min, idempotent)
 - Publish: `scheduled` → `published` when `publish_after < now()`.
 - Ghost cutoff (if early-start reviews are supported).
 - Refresh materialized stats views after publishing.
-- Delete expired proofs, login codes and abandoned drafts.
+- Delete expired proofs, login codes, old `login_requests` rows and abandoned drafts (never `proof_fingerprints`).
 - Upgrade to `grind` only if durable queued jobs with retries become necessary.
 
 ### 8.4 Email
@@ -741,7 +794,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 | Language/runtime | Gleam on BEAM (server); Gleam → JS only if a client component is added |
 | HTTP | `mist`, `wisp` (v2, includes `wisp/wisp_mist`) |
 | Views | `lustre` server-rendered; optional `lustre` client component(s) for the review form later |
-| Build | `lustre_dev_tools` (Tailwind optional; plain CSS fine) |
+| Build | plain CSS served from `priv/static`; `lustre_dev_tools` only if a client component is added |
 | Database | PostgreSQL (+ `pg_trgm`, `unaccent`, materialized views), `pog`, `squirrel`, `cigogne` |
 | Content pages | Markdown/Djot parser (e.g. `jot`), rendered at startup |
 | i18n | own `i18n` module (DE/EN), no package needed |
@@ -762,7 +815,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 
 ## 12. Testing
 
-- `gleeunit` unit tests (shared validation, HMAC/OTP logic).
+- `gleeunit` unit tests (pure `domain/` validation, country config, HMAC/OTP logic).
 - `wisp/testing` for route tests without a running server.
 - Lustre test modules for views (e.g. "hidden below min group size").
 - DB tests against docker-compose Postgres inside rolled-back transactions.
@@ -772,7 +825,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 
 ## 13. Deployment & operations
 
-- **Dockerfile** (multi-stage): build with `gleam export erlang-shipment` (optional client built into `priv/static` first); runtime image with Erlang, `python3` + `dkimpy`, `age`.
+- **Dockerfile** (multi-stage): build with `gleam export erlang-shipment`; runtime image with Erlang, `python3` + `dkimpy`, `age`. Upload temp directory mounted as `tmpfs` (§8.2).
 - **Host**: single small Hetzner VPS, Docker Compose (`app`, `postgres`, `caddy`); Caddy handles TLS automatically and proxies only the public port. The admin port is bound to localhost and reached via SSH tunnel.
 - **Migrations**: cigogne on startup or as a deploy step.
 - **Backups**: nightly `pg_dump` → `age` (separate key from proofs) → off-site (Storage Box / object storage) via restic/rclone. Test restores.
@@ -781,10 +834,8 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 ### Dev workflow
 ```sh
 docker compose up -d postgres
-cd server && gleam run -m cigogne up && gleam run -m squirrel
-# only if a client component exists:
-# cd ../client && gleam run -m lustre/dev build --outdir=../server/priv/static
-cd ../server && gleam run
+gleam run -m cigogne up && gleam run -m squirrel
+gleam run
 ```
 Wrap in a `justfile`/`Makefile`: `dev`, `sql`, `migrate`, `test`, `build`.
 
@@ -812,7 +863,7 @@ Wrap in a `justfile`/`Makefile`: `dev`, `sql`, `migrate`, `test`, `build`.
 - Length of the recency window for headline scores (2 vs 3 years).
 - Whether to support "start review now, confirm ghosting later".
 - Exact minimum group size (3 vs 5).
-- Company profile claiming & verification process.
+- Company profile claiming: details beyond domain-email OTP (§2.3), e.g. multiple representatives, revocation when staff leave.
 - Eventual migration of email to SMTP if gcourier TLS is fixed upstream.
 - Review form: stay with server-rendered forms or add a Lustre client component (leaning SSR).
 - Exact split of fields between the basic review page and "add details".
