@@ -53,7 +53,7 @@ No free-text job title is collected. At most an optional **admin-only note** to 
 Only the bucket is stored, never the exact value (what isn't collected can't leak via DB dump or court order).
 
 - **Salary**: bands defined **per country** in the country config (currency + boundaries; e.g. AT: annual EUR, `<30k` · `30–40k` · … in 10k steps … · `>120k`). Wider buckets at the extremes because rare values identify. "Prefer not to say" = no value. The form may ask in the locally usual way (AT: monthly gross × 14) and convert to the annual band.
-  - The **band's bounds** (`salary_min`, `salary_max`) are stored, not a band index → old reviews keep their meaning when band definitions change.
+  - The **band's bounds** (`salary_min`, `salary_max`) are stored, not a band index → old reviews keep their meaning when band definitions change. The top band is open-ended: `salary_max` is NULL (`SalaryBand(min:, max: None)` in Gleam).
 - **Experience**: `StudentIntern` · `Entry` (0–2 y) · `Mid` (3–5 y) · `Senior` (6–9 y) · `LeadPrincipal` (10+ y).
 - **Job title** → decomposed: "Senior Backend Engineer (Payments Platform)" becomes *Software Engineering → Backend → Senior*; identifying details are dropped.
 - **Date** → year only.
@@ -125,7 +125,7 @@ pub type CountryConfig {
   CountryConfig(
     currency: String,
     salary_input: SalaryInput,
-    salary_bands: List(#(Int, Int)),            // annual, in that currency
+    salary_band_boundaries: List(Int),          // ascending limits between bands, annual; top band open-ended
     salary_transparency_options: List(SalaryTransparency),
   )
 }
@@ -135,7 +135,7 @@ pub fn config(country: Country) -> CountryConfig {
     AT -> CountryConfig(
       currency: "EUR",
       salary_input: MonthlyTimes14,
-      salary_bands: [#(0, 30_000), #(30_000, 40_000), /* … */ #(120_000, 999_999)],
+      salary_band_boundaries: [30_000, 40_000, /* … */ 120_000],  // <30k · 30–40k · … · >120k
       salary_transparency_options:
         [RangeInAd, MinimumOnly, BeforeInterview, WhenAsked, AtOffer, Never],
     )
@@ -570,7 +570,7 @@ create table reviews (
   had_assessment_center boolean, had_trial_day boolean,
   salary_transparency salary_transparency,
   salary_min int,                               -- band lower bound, annual, country currency
-  salary_max int,                               -- band upper bound (bounds, not band index → survives config changes)
+  salary_max int,                               -- band upper bound, NULL for the open top band (bounds, not band index → survives config changes)
   salary_source salary_source,
   working_hours working_hours,
   work_mode work_mode,
