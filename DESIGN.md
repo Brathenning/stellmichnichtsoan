@@ -843,14 +843,20 @@ Wrap in a `justfile`/`Makefile`: `dev`, `sql`, `migrate`, `test`, `build`.
 
 ## 14. Roadmap
 
-1. Data model & migrations.
-2. Layout, i18n module (DE/EN), content pages.
-3. OTP login with hashed emails, minimal account view.
-4. Review form (basic 3 steps, then "add details") + `.eml` upload + DKIM verification (manual fallback).
-5. Server-rendered home, search, company & field pages with stage breakdown, rankings and min group size; sitemap.
-6. Admin listener + SSH tunnel: verification queue, approvals, reports, dispute flow, audit log; encrypted proof storage with auto-expiry.
-7. Legal pages (Impressum/Offenlegung, Datenschutz, DSA reporting), consultation with an Austrian media-law lawyer.
-8. User testing in Vienna (Austria only), then launch in one niche (e.g. tech jobs in Germany) to reach meaningful review density.
+Ordered as thin end-to-end slices (walking skeleton) rather than layers: something runs in the browser from the start, and each library is learned when it is first needed. Tables from §7 are added as migrations when a step needs them, not all up front.
+
+0. **Setup**: justfile, Postgres via docker-compose, "Hello" page served by wisp + mist.
+1. **Pure domain**: review types, buckets, outcome stages, salary transparency, `country_config`, validation — tested with gleeunit, no web or DB code.
+2. **Layout & static pages**: server-rendered Lustre views, `layout.page`, i18n module (DE/EN), routing with `/en/`, content pages.
+3. **First DB slice**: cigogne migrations for `companies`, `company_domains`, `fields`, `roles`; squirrel; company page and home/field lists with real data; search (`pg_trgm`, `unaccent`).
+4. **Login**: OTP with hashed emails, rate limiting, signed sessions, `email` module with gcourier dev server; minimal account view.
+5. **Review form**: `reviews` table; server-rendered POST-redirect-GET forms (basic 3 steps, then "add details"), validation reusing step 1.
+6. **Proof upload**: multipart upload, `dkim_verify.py`, ATS sender matching, fingerprints, `age` encryption, manual fallback.
+7. **Aggregation**: materialized views, stage breakdown, rankings, min group size, adaptive granularity, job actor (publish delay, cleanup); sitemap.
+8. **Admin**: admin listener + SSH tunnel; verification queue, approvals, reports, dispute flow, audit log; proof auto-expiry.
+9. **Legal & launch**: Impressum/Offenlegung, Datenschutz, DSA reporting; consultation with an Austrian media-law lawyer; user testing in Vienna (Austria only), then launch in one niche to reach meaningful review density.
+
+Development currently happens on Windows: external commands (`python3`/`py`, `age`) must be configurable; moving to WSL is an option before step 6.
 
 ---
 
