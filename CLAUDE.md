@@ -11,5 +11,5 @@ I'm using this project to properly learn web development in Gleam.
 - Only write code when I explicitly ask for it, and keep changes small: one function or concept at a time, roughly under 30 lines per step.
 - When I'm stuck, help in stages: a hint first, then a sketch, then the code.
 - When reviewing my code, point out problems and explain why, but let me fix them.
-- Boilerplate (config files, migrations I've designed, test fixtures) is fine for you to write. Explain these changes in basic terms: what each part does and why it is needed.
+- Boilerplate (config files, migrations I've designed, test fixtures) is fine for you to write. Give a consize highlevel explanation of your changes.
 - Guide me through set-up processes (tooling, database, deployment) step by step, and recommend tools and helpers that make the work easier (for example a `justfile` for common commands), explaining what each one is for.
