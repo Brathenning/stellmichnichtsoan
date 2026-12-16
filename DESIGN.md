@@ -717,6 +717,7 @@ Plaintext proofs must never reach persistent disk: the upload temp directory is 
 ### 8.4 Email
 - Single module: `email.send(Email(to, subject, text)) -> Result(Nil, SendError)`.
 - **Production**: `zeptomail` package (request builder) + `gleam_httpc` over HTTPS (certificate-verified; nothing to strip).
+  - Status (2026-12): `zeptomail` 2.x doesn't compile against current `gleam_stdlib` (uses removed `result.then`) → removed from dependencies for now. Revisit at roadmap step 4: updated package, an upstream PR, or a small own request builder (it's a single JSON POST).
 - **Development**: `gcourier.dev_server()` to capture and view emails locally.
 - **Not using gcourier SMTP in production for now**: its STARTTLS is opportunistic (strippable) and uses `mug.DangerouslyDisableVerification` (no certificate check). Possible upstream PR: require STARTTLS, verify certificate + hostname, support implicit TLS (465), return errors instead of `let assert`.
 - Rejected options: `gleam_sendgrid` (retired → `sendgriddle`; US provider), `plunk` (marketing platform, contact lists; self-host still needs AWS SES).

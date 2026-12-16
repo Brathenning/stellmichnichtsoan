@@ -17,7 +17,6 @@ pog = ">= 4.1.0 and < 5.0.0"
 envoy = ">= 1.2.0 and < 2.0.0"
 simplifile = ">= 2.7.0 and < 3.0.0"
 shellout = ">= 1.8.0 and < 2.0.0"
-zeptomail = ">= 2.1.0 and < 3.0.0"
 
 [dev_dependencies]
 gleeunit = ">= 1.11.0 and < 2.0.0"
