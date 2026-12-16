@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./.envrc)",
+      "Read(./keys/**)",
+      "Read(./**/*.key)",
+      "Read(./**/*.pem)",
+      "Read(./**/age-key*.txt)",
+      "Read(./backups/**)",
+      "Read(./**/*.dump)",
+      "Read(./**/*.eml)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./.envrc)",
+      "Edit(./keys/**)",
+      "Edit(./**/*.key)",
+      "Edit(./**/*.pem)",
+      "Edit(./**/age-key*.txt)"
+    ]
+  }
+}

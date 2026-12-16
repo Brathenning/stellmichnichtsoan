@@ -1,0 +1,43 @@
+# --- Gleam / Erlang build output ---
+/build
+*.beam
+*.ez
+erl_crash.dump
+
+# --- Secrets & config ---
+.env
+.env.*
+!.env.example
+.envrc
+docker-compose.override.yml
+
+# --- Keys (age, TLS, SSH, …) ---
+/keys/
+*.key
+*.pem
+age-key*.txt
+
+# --- Database dumps & backups ---
+/backups/
+*.dump
+*.sql.gz
+*.tar.gz
+
+# --- Real application emails: never commit ---
+*.eml
+!test/fixtures/**/*.eml
+
+# --- Temp files, uploads, logs ---
+/tmp/
+*.log
+
+# --- Python (DKIM script) ---
+__pycache__/
+.venv/
+
+# --- Editors & OS ---
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*~
