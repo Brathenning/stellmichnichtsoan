@@ -1,0 +1,4 @@
+# Always use LF line endings in the repo and the working copy, on every OS.
+# Gleam's formatter and birdie snapshots use LF; CRLF would cause spurious
+# diffs and failing snapshot comparisons.
+* text=auto eol=lf

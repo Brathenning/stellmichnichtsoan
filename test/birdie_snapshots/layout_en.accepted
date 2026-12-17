@@ -15,7 +15,7 @@ test_name: layout_en_test
   </head>
   <body>
     <header>
-      <a href="/en">
+      <a href="/en/">
         Stell mich nicht so an!
       </a>
     </header>

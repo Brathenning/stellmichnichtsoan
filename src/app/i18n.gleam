@@ -7,35 +7,35 @@ pub type Lang {
   En
 }
 
-pub fn homepage_title(lang: Lang) -> String {
-  tagline(lang)
+pub type Key {
+  Tagline
+  SearchButton
+  InputAriaLabel
+  InputPlaceholder
 }
 
-pub fn tagline(lang: Lang) -> String {
+pub fn t(lang: Lang, key: Key) -> String {
   case lang {
-    De -> "Verifizierte Bewertungen von Bewerbungsprozessen"
-    En -> "Honest, verified reviews of how companies treat applicants"
+    De -> de(key)
+    En -> en(key)
   }
 }
 
-pub fn search_button(lang: Lang) -> String {
-  case lang {
-    De -> "Suchen"
-    En -> "Search"
+fn de(key: Key) -> String {
+  case key {
+    Tagline -> "Verifizierte Bewertungen von Bewerbungsprozessen"
+    SearchButton -> "Suchen"
+    InputAriaLabel -> "Unternehmen suchen"
+    InputPlaceholder -> "Unternehmen ABC"
   }
 }
 
-pub fn input_aria_label(lang: Lang) -> String {
-  case lang {
-    De -> "Unternehmen suchen"
-    En -> "Search for companies"
-  }
-}
-
-pub fn input_placeholder(lang: Lang) -> String {
-  case lang {
-    De -> "Unternehmen ABC"
-    En -> "Company XYZ"
+fn en(key: Key) -> String {
+  case key {
+    Tagline -> "Honest, verified reviews of how companies treat applicants"
+    SearchButton -> "Search"
+    InputAriaLabel -> "Search for companies"
+    InputPlaceholder -> "Company XYZ"
   }
 }
 
@@ -44,5 +44,12 @@ pub fn path(lang: Lang, path: String) -> String {
   case lang {
     De -> path
     En -> "/en" <> path
+  }
+}
+
+pub fn lang_code(lang: Lang) -> String {
+  case lang {
+    De -> "de"
+    En -> "en"
   }
 }
