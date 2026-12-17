@@ -6,12 +6,8 @@ import app/domain/outcome_stage.{type OutcomeStage}
 import app/domain/response_time.{type ResponseTime}
 import app/domain/salary_transparency.{type SalaryTransparency}
 import app/domain/score.{type Score}
-import gleam/int
 import gleam/list
 import gleam/option.{type Option}
-import gleam/pair
-import gleam/result
-import gleam/string
 
 pub const max_body_length = 5000
 

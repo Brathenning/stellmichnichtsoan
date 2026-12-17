@@ -1,0 +1,8 @@
+/* Site styles. Served at /static/style.css by wisp.serve_static. */
+
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
