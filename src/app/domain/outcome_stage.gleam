@@ -36,6 +36,16 @@ pub fn parse(outcome_stage_string: String) -> Result(OutcomeStage, Nil) {
   }
 }
 
+/// The company rejected the applicant (the "feedback after rejection?"
+/// question only applies to these stages).
+pub fn is_rejection(stage: OutcomeStage) -> Bool {
+  case stage {
+    RejectedNoInterview | RejectedAfterScreening | RejectedAfterInterviews ->
+      True
+    Ghosted | Withdrew | OfferDeclined | Hired -> False
+  }
+}
+
 pub fn all() -> List(OutcomeStage) {
   [
     Ghosted,

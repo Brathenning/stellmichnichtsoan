@@ -2,6 +2,7 @@
 //// to_string → parse, and unknown strings must be rejected.
 
 import app/domain/experience_level
+import app/domain/response_time
 import app/domain/salary_source
 import app/domain/salary_transparency
 import app/domain/work_mode
@@ -55,6 +56,15 @@ pub fn working_hours_test() {
     working_hours.parse,
   )
   assert list.length(working_hours.all()) == 3
+}
+
+pub fn response_time_test() {
+  assert round_trips(
+    response_time.all(),
+    response_time.to_string,
+    response_time.parse,
+  )
+  assert list.length(response_time.all()) == 4
 }
 
 pub fn work_mode_test() {

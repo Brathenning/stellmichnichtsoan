@@ -25,26 +25,31 @@
 
 ### 2.1 Review content
 
-| Field | Type | Notes |
-|---|---|---|
-| Company | reference | Identified by domain(s); admin-approved |
-| Field | reference | Fixed, short list (e.g. Software Engineering) |
-| Role | reference | Fixed list per field (e.g. Backend, Frontend, Data, DevOps) — replaces free-text job title |
-| Experience level | enum | See §2.1.1 |
-| Country | ISO code | Mandatory; default from config (`AT`); only enabled countries selectable — see §2.4 |
-| Applied year | year | Year only — see §4.3 |
-| Outcome stage | enum | See below; required |
-| Overall score | 1–5 | Required |
-| Speed / decorum / transparency | 1–5 each | Optional |
-| Rounds | int | |
-| Time to first response | int (days) | Durations don't reveal timing; may stay precise or be roughly bucketed |
-| Process parts | booleans | Take-home (+ hours, paid?), assessment center, trial day, personality test, references before offer |
-| Salary transparency | enum, optional | How openly the company handled salary — one scale for all countries, see §2.1.2. Low identification risk, high pressure value |
-| Salary band | min/max, optional | Stored as the band's bounds (annual, country currency); bands defined per country — see §2.1.1, §2.4 |
-| Salary source | enum, optional | `Posting` · `Interview` · `Offer` |
-| Working hours | enum | `FullTime` · `PartTime` · `Flexible` |
-| Work mode | enum, optional | `Remote` · `Hybrid` · `OnSite` |
-| Written review | text, optional | |
+| Field | Type | Form page | Notes |
+|---|---|---|---|
+| Company | reference | 1 | Required. Identified by domain(s); admin-approved |
+| Country | ISO code | 1 | Required; default from config (`AT`); only enabled countries selectable — see §2.4 |
+| Outcome stage | enum | basic | **Required**. See below |
+| Overall score | 1–5 | basic | **Required** |
+| Applied year | year | basic | **Required**. Year only — see §4.3 |
+| Time to first response | enum (range) | basic | `under_1_week` · `1_to_2_weeks` · `2_to_4_weeks` · `over_4_weeks` — see §2.1.1 |
+| Rounds | int 0–5 | basic | Highest option means "5 or more" |
+| Feedback after rejection | boolean | basic | Only asked for rejection outcomes (`RejectedNoInterview`, `RejectedAfterScreening`, `RejectedAfterInterviews`); ignored otherwise |
+| Salary transparency | enum | basic | How openly the company handled salary — one scale for all countries, see §2.1.2. Low identification risk, high pressure value |
+| Written review | text | basic | Max. 5000 characters |
+| Speed / decorum / transparency | 1–5 each | details | |
+| Field | reference | details | Fixed, short list (e.g. Software Engineering) |
+| Role | reference | details | Fixed list per field (e.g. Backend, Frontend, Data, DevOps) — replaces free-text job title |
+| Experience level | enum | details | See §2.1.1 |
+| Process parts | booleans | details | Take-home (+ hours, paid?), assessment center, trial day, personality test, references before offer |
+| Salary band | min/max | details | Stored as the band's bounds (annual, country currency); bands defined per country — see §2.1.1, §2.4 |
+| Salary source | enum | details | `Posting` · `Interview` · `Offer` |
+| Working hours | enum | details | `FullTime` · `PartTime` · `Flexible` |
+| Work mode | enum | details | `Remote` · `Hybrid` · `OnSite` |
+
+**Prefer not to say:** every field not marked required is optional and offers an explicit "Keine Angabe / Prefer not to say" choice. Technically this is *no value* (`None` in Gleam, `NULL` in the DB), not an extra enum variant. Such reviews still count for the company's overall numbers but drop out of the breakdown for that attribute; "prefer not to say" is never displayed.
+
+**Basic page vs. details:** the basic page carries the inputs behind the headline metrics (§2.2) — one click each, non-identifying — so those metrics get enough data. Identifying attributes (field, role, experience, salary band) and the sub-scores are on the optional details page.
 
 No free-text job title is collected. At most an optional **admin-only note** to improve the role lists — never displayed.
 
@@ -55,6 +60,7 @@ Only the bucket is stored, never the exact value (what isn't collected can't lea
 - **Salary**: bands defined **per country** in the country config (currency + boundaries; e.g. AT: annual EUR, `<30k` · `30–40k` · … in 10k steps … · `>120k`). Wider buckets at the extremes because rare values identify. "Prefer not to say" = no value. The form may ask in the locally usual way (AT: monthly gross × 14) and convert to the annual band.
   - The **band's bounds** (`salary_min`, `salary_max`) are stored, not a band index → old reviews keep their meaning when band definitions change. The top band is open-ended: `salary_max` is NULL (`SalaryBand(min:, max: None)` in Gleam).
 - **Experience**: `StudentIntern` · `Entry` (0–2 y) · `Mid` (3–5 y) · `Senior` (6–9 y) · `LeadPrincipal` (10+ y).
+- **Time to first response**: `< 1 week` · `1–2 weeks` · `2–4 weeks` · `> 4 weeks` — one click, and people rarely know the exact number of days anyway. Stats show the typical (median) range and the distribution.
 - **Job title** → decomposed: "Senior Backend Engineer (Payments Platform)" becomes *Software Engineering → Backend → Senior*; identifying details are dropped.
 - **Date** → year only.
 
@@ -81,7 +87,7 @@ Headline metric everywhere: **"% realistic salary range up front"** (`range_in_a
 
 ### 2.2 Aggregation & display
 
-- **Lead with hard metrics**, stars second: ghosting rate, median days to first response, median rounds, % receiving feedback after rejection.
+- **Lead with hard metrics**, stars second: ghosting rate, typical time to first response (median range), median rounds, % receiving feedback after rejection. All their inputs are on the basic form page (§2.1).
 - **Scores split by outcome stage** as a prominent feature (rejected applicants systematically rate lower).
 - Averages per **company** (all countries, with per-country breakdown) and per **country + field** (rankings are per country; little use in cross-country comparison).
 - **Bayesian average** for rankings; always show review count.
@@ -214,7 +220,7 @@ Dates serve readers for **recency** and **trends** only — a year suffices for 
 - Store and show `applied_year` only (half-years possible later if mid-year process changes need to be visible).
 - **Never show a "posted on" date**; the publication timestamp would otherwise leak timing regardless of the year field.
 - **Order reviews by year, then randomly within the year** — never by submission/publication time.
-- Durations (days to first response, weeks to decision) may stay precise; they don't reveal when something happened.
+- Durations (time to first response, rounds) don't reveal when something happened; time to first response is still asked as a range for convenience (§2.1.1).
 - Exact dates exist only inside the encrypted proof (dispute use only).
 
 ### 4.4 Adaptive granularity
@@ -392,7 +398,7 @@ Search (`/suche?q=…`):
 **Company page** (`/unternehmen/{slug}`):
 - Name, website link, company-provided description (if claimed).
 - Country filter: default = site's main country, option "all countries"; per-country numbers subject to adaptive granularity.
-- Headline metrics (recency window): ghosting rate, median days to first response, median rounds, % realistic salary range up front, overall score.
+- Headline metrics (recency window): ghosting rate, typical time to first response, median rounds, % feedback after rejection, % realistic salary range up front, overall score.
 - Scores **split by outcome stage**.
 - Breakdown **by field / role / seniority** with adaptive granularity (§4.4).
 - Trend per year.
@@ -414,17 +420,18 @@ Goal: **as short as possible by default**; details are optional.
 **Basic flow (3 steps):**
 
 1. **Company** — search/select; "suggest a new company" (name + domain) → admin queue. Country preset to the default (only enabled countries selectable; others → "not available yet, let us know").
-2. **Review** — *one page*:
-   - Field (+ role), experience level, applied year
-   - Outcome stage
-   - Overall score (required); speed / decorum / transparency (optional)
+2. **Review** — *one page* (validated by `review.validate_basic`):
+   - Required: outcome stage, overall score, applied year
+   - One-click, with "prefer not to say": time to first response (range), rounds, feedback after rejection (only shown for rejection outcomes, via CSS `:has()`), salary transparency (options from country config)
    - Optional free text
    - Buttons: **"Continue to proof"** (primary) · **"Add details (optional)"** (secondary)
 3. **Proof** — `.eml` upload (screenshot fallback), confirm & submit.
 
 **Advanced (optional) — "Add details" page** between 2 and 3:
-- Rounds, days to first response, process parts (take-home + hours/paid, assessment center, trial day, …)
-- Salary transparency (options from country config), salary band (input style from country config, e.g. AT monthly × 14) + source
+- Speed / decorum / transparency scores
+- Field (+ role), experience level
+- Process parts (take-home + hours/paid, assessment center, trial day, …)
+- Salary band (input style from country config, e.g. AT monthly × 14) + source
 - Working hours, work mode
 - Reachable again later (e.g. a "complete your review" link on the confirmation page / in the account view) — more data without blocking submission.
 
@@ -552,20 +559,27 @@ create type salary_transparency as enum (     -- most → least transparent, see
   'range_in_ad','minimum_only','before_interview','when_asked','at_offer','never');
 create type working_hours as enum ('full_time','part_time','flexible');
 create type work_mode as enum ('remote','hybrid','on_site');
+create type response_time as enum ('under_1_week','1_to_2_weeks','2_to_4_weeks','over_4_weeks');
 
 create table reviews (
   id bigint generated always as identity primary key,
   account_id bigint not null references accounts(id),
   company_id bigint not null references companies(id),
-  field_id int not null references fields(id),
-  role_id int references roles(id),
-  experience experience_level not null,
   country char(2) not null default 'AT',       -- ISO 3166-1; only enabled countries accepted (app validation)
-  applied_year smallint not null,              -- year only, never finer
-  outcome_stage outcome_stage not null,
-  score_overall smallint not null check (score_overall between 1 and 5),
+  -- Required (basic page). Nullable only because a draft exists after step 1;
+  -- enforced by the check constraint below once the review leaves 'draft'.
+  outcome_stage outcome_stage,
+  score_overall smallint check (score_overall between 1 and 5),
+  applied_year smallint,                       -- year only, never finer
+  -- Optional, basic page (NULL = prefer not to say)
+  response_time response_time,
+  rounds smallint check (rounds between 0 and 5),  -- 5 = "5 or more"
+  feedback_after_rejection boolean,            -- only for rejection outcomes
+  -- Optional, details page (NULL = prefer not to say)
   score_speed smallint, score_decorum smallint, score_transparency smallint,
-  rounds smallint, days_to_first_response int,
+  field_id int references fields(id),
+  role_id int references roles(id),
+  experience experience_level,
   had_take_home boolean, take_home_hours smallint, take_home_paid boolean,
   had_assessment_center boolean, had_trial_day boolean,
   salary_transparency salary_transparency,
@@ -583,6 +597,9 @@ create table reviews (
   created_at timestamptz not null default now() -- internal only, never displayed
 );
 -- Note: role must belong to the review's field (enforce via app validation or composite FK).
+-- Required fields once submitted:
+--   check (status = 'draft' or (outcome_stage is not null
+--          and score_overall is not null and applied_year is not null))
 
 create table proofs (
   review_id bigint primary key references reviews(id) on delete cascade,
@@ -667,7 +684,8 @@ select
   count(*)::int as n,
   avg(score_overall)::float as overall,
   avg(score_speed)::float as speed,
-  percentile_cont(0.5) within group (order by days_to_first_response)::float as median_days
+  -- enums are ordered by declaration, so percentile_disc gives the median range
+  percentile_disc(0.5) within group (order by response_time) as typical_response_time
 from reviews
 where company_id = $1 and status = 'published'
 group by outcome_stage
@@ -873,7 +891,6 @@ Development currently happens on Windows: external commands (`python3`/`py`, `ag
 - Company profile claiming: details beyond domain-email OTP (§2.3), e.g. multiple representatives, revocation when staff leave.
 - Eventual migration of email to SMTP if gcourier TLS is fixed upstream.
 - Review form: stay with server-rendered forms or add a Lustre client component (leaning SSR).
-- Exact split of fields between the basic review page and "add details".
 - When to enable further countries (DE likely next; CH only with someone who knows the market).
 - Domain: `.at` (planned: `stell-mich-nicht-so-an.at`) vs. additionally `.de`; availability and trademark check for the name pending.
 - Funding (see §16).
