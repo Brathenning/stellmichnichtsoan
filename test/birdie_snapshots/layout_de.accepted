@@ -12,11 +12,18 @@ test_name: layout_de_test
       Testseite · Stell mich nicht so an!
     </title>
     <link href="/static/style.css" rel="stylesheet">
+    <link href="https://example.test/testseite" hreflang="de" rel="alternate">
+    <link href="https://example.test/testseite" hreflang="x-default" rel="alternate">
+    <link href="https://example.test/en/testseite" hreflang="en" rel="alternate">
+    <link href="https://example.test/testseite" rel="canonical">
   </head>
   <body>
     <header>
       <a href="/">
         Stell mich nicht so an!
+      </a>
+      <a href="/en/testseite" hreflang="en" lang="en">
+        English
       </a>
     </header>
     <main>

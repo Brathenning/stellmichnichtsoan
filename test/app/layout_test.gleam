@@ -1,12 +1,13 @@
 import app/i18n
 import app/layout
+import app/test_context
 import birdie
 import lustre/element
 import lustre/element/html
 
 pub fn layout_de_test() {
   layout.page(
-    lang: i18n.De,
+    ctx: test_context.test_context(lang: i18n.De, rel_path: "/testseite"),
     title: "Testseite",
     body: html.p([], [html.text("Inhalt")]),
   )
@@ -16,7 +17,7 @@ pub fn layout_de_test() {
 
 pub fn layout_en_test() {
   layout.page(
-    lang: i18n.En,
+    ctx: test_context.test_context(lang: i18n.En, rel_path: "/testseite"),
     title: "Test page",
     body: html.p([], [html.text("Content")]),
   )

@@ -1,6 +1,7 @@
 import app/i18n
 import app/pages/home
 import app/web
+import gleam/string
 import wisp
 
 pub fn handle_request(req: wisp.Request, ctx: web.Context) -> wisp.Response {
@@ -17,6 +18,7 @@ fn handle_localized(
   ctx: web.Context,
   segments: List(String),
 ) -> wisp.Response {
+  let ctx = web.Context(..ctx, rel_path: "/" <> string.join(segments, "/"))
   case segments {
     [] -> home.handle(ctx)
     _ -> wisp.not_found()

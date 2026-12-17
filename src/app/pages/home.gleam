@@ -31,7 +31,11 @@ pub fn view(lang: Lang) -> Element(msg) {
 
 pub fn handle(ctx: web.Context) -> wisp.Response {
   wisp.html_response(
-    layout.page(ctx.lang, i18n.t(ctx.lang, i18n.Tagline), view(ctx.lang))
+    layout.page(
+      title: i18n.t(ctx.lang, i18n.Tagline),
+      body: view(ctx.lang),
+      ctx: ctx,
+    )
       |> element.to_document_string,
     200,
   )

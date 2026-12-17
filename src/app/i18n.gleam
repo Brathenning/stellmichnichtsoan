@@ -53,3 +53,17 @@ pub fn lang_code(lang: Lang) -> String {
     En -> "en"
   }
 }
+
+pub fn other_lang(lang: Lang) -> Lang {
+  case lang {
+    De -> En
+    En -> De
+  }
+}
+
+pub fn other_lang_name(lang: Lang) -> String {
+  case lang {
+    De -> "English"
+    En -> "Deutsch"
+  }
+}

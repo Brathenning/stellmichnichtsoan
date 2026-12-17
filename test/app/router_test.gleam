@@ -2,13 +2,14 @@
 
 import app/i18n
 import app/router
+import app/test_context
 import app/web.{Context}
 import gleam/http
 import gleam/string
 import wisp/simulate
 
 fn get(path: String) {
-  let ctx = Context(lang: i18n.De, static_directory: "priv/static")
+  let ctx = test_context.test_context(rel_path: "/", lang: i18n.De)
   router.handle_request(simulate.request(http.Get, path), ctx)
 }
 
