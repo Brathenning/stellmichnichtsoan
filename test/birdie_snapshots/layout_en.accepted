@@ -1,0 +1,29 @@
+---
+version: 2.0.3
+title: layout en
+file: ./test/app/layout_test.gleam
+test_name: layout_en_test
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>
+      Test page · Stell mich nicht so an!
+    </title>
+    <link href="/static/style.css" rel="stylesheet">
+  </head>
+  <body>
+    <header>
+      <a href="/en">
+        Stell mich nicht so an!
+      </a>
+    </header>
+    <main>
+      <p>
+        Content
+      </p>
+    </main>
+    <footer></footer>
+  </body>
+</html>
