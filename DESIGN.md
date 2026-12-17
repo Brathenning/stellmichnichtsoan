@@ -280,7 +280,7 @@ Admin laptop ──ssh -L 8001:localhost:8001──> admin listener
 ├─ priv/
 │  ├─ migrations/                cigogne
 │  ├─ static/                    CSS (+ JS only if a client component is ever added)
-│  └─ content/{de,en}/           long-form pages (Impressum, Datenschutz, So funktioniert's…) as Markdown/Djot
+│  └─ content/{de,en}/           long-form pages (Impressum, Datenschutz, So funktioniert's…) as Markdown with frontmatter (title, description)
 ├─ scripts/dkim_verify.py
 ├─ test/
 ├─ docker-compose.yml            Postgres for dev
@@ -306,7 +306,7 @@ German is the default language **without prefix**; English lives under `/en/` wi
 /bewertung/…                            review form steps
 /konto                                  account view
 /melden                                 report content (DSA)
-/impressum, /datenschutz, /so-funktionierts, /anonymitaet, /fuer-unternehmen, /richtlinien, /kontakt
+/impressum, /datenschutz, /so-funktionierts, /fuer-unternehmen, /richtlinien
 /en/…                                   same paths, English UI
 ```
 
@@ -469,25 +469,25 @@ Goal: **as short as possible by default**; details are optional.
 
 ### 6.8 Content pages
 
-Lustre views via the same layout; long text loaded from `priv/content/{de,en}/*.md|*.dj` and rendered once at startup (Markdown/Djot parser package, e.g. `jot` — check current options).
+Lustre views via the same layout; long text loaded from `priv/content/{de,en}/<slug>.md` (Markdown with a frontmatter block for `title` and `description`) and rendered once at startup with **`mork`** + **`mork_to_lustre`** into Lustre elements (chosen over `jot`/Djot: Markdown is familiar to contributors). Raw HTML blocks inside Markdown still pass through unescaped — acceptable only because these files come from the repo, never from users. Same slugs in both languages; a test checks every page exists in both.
+
+Pages are organised by the reader's question, not by system part:
 
 | Page | Route (DE; EN under `/en/…`) | Notes |
 |---|---|---|
-| Impressum / Offenlegung | `/impressum` | Legally required (AT: ECG + §25 MedienG); linked in every footer |
-| Privacy policy | `/datenschutz` | Names processors (email provider, hosting) |
-| How verification works | `/so-funktionierts` | DKIM in plain words, what is stored, how long, disputes — key trust page |
-| How anonymity works | `/anonymitaet` | Bucketing, delay, min group sizes, link to source |
-| Report content (DSA) | `/melden` | Form → `reports` table + admin notification |
+| Impressum / Offenlegung | `/impressum` | Legally required (AT: ECG + §25 MedienG); linked in every footer. Includes a **contact** section: which channel for what (report → `/melden`, GDPR requests → email, companies → `/fuer-unternehmen`, bugs → GitHub). No contact form at launch. |
+| Privacy policy | `/datenschutz` | Legal GDPR text (Art. 13): controller, processors, legal bases, retention, rights. German version authoritative |
+| How it works (hub) | `/so-funktionierts` | Key trust page with sections: **verification** (DKIM in plain words, what is stored, how long, disputes), **anonymity** (bucketing, delay, min group sizes, link to source), **how the numbers are calculated** |
+| Report content (DSA) | `/melden` | Form → `reports` table + admin notification (not a content page) |
 | For companies | `/fuer-unternehmen` | Dispute, reply, claim profile — links to forms |
 | Review guidelines | `/richtlinien` | No names; opinions vs. factual claims |
-| Contact | `/kontakt` | Incl. GDPR requests |
 
 ### 6.9 Languages (German & English)
 
 Most users are German speakers, but there are international positions and companies with offices in Austria/Germany.
 
 - **German is the default, without prefix**; English under **`/en/`**. Path segments and slugs are **German in both languages** (`/unternehmen/acme-gmbh` ↔ `/en/unternehmen/acme-gmbh`) → one set of routes, trivial language switch, simple `hreflang`.
-- No umlauts in URLs (`fuer`, `anonymitaet`) — encoded umlauts look broken when shared.
+- No umlauts in URLs (`fuer`, `so-funktionierts`) — encoded umlauts look broken when shared.
 - No automatic language redirects; optional banner "This page is available in English" based on `Accept-Language`. The language switch keeps the current path.
 - `Context` carries `lang`; UI strings via `i18n.t(lang, key)`; a Gleam module per language with a `case` over keys (compiler catches missing translations if keys are a custom type).
 - **Enum labels** (outcome stages, buckets, fields, roles) translated in `i18n`; stored values stay language-neutral.
@@ -802,7 +802,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 ### 10.6 Other
 - Commit with GitHub `noreply` email.
 - License: **AGPL-3.0** (forks running as a service must publish changes).
-- Show deployed commit hash in the footer; publish a plain-language "how anonymity works" page.
+- Show deployed commit hash in the footer; publish a plain-language explanation of anonymity (section of `/so-funktionierts`).
 
 ---
 
@@ -815,7 +815,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 | Views | `lustre` server-rendered; optional `lustre` client component(s) for the review form later |
 | Build | plain CSS served from `priv/static`; `lustre_dev_tools` only if a client component is added |
 | Database | PostgreSQL (+ `pg_trgm`, `unaccent`, materialized views), `pog`, `squirrel`, `cigogne` |
-| Content pages | Markdown/Djot parser (e.g. `jot`), rendered at startup |
+| Content pages | Markdown via `mork` + `mork_to_lustre`, rendered at startup |
 | i18n | own `i18n` module (DE/EN), no package needed |
 | Countries | own `country_config` module (AT at launch) |
 | Crypto | `gleam_crypto` (HMAC, random); `age` CLI (proofs, backups) |

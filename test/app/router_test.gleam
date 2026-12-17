@@ -3,7 +3,6 @@
 import app/i18n
 import app/router
 import app/test_context
-import app/web.{Context}
 import gleam/http
 import gleam/string
 import wisp/simulate

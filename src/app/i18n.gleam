@@ -54,6 +54,14 @@ pub fn lang_code(lang: Lang) -> String {
   }
 }
 
+pub fn from_lang_code(lang_code: String) -> Result(Lang, Nil) {
+  case lang_code {
+    "de" -> Ok(De)
+    "en" -> Ok(En)
+    _ -> Error(Nil)
+  }
+}
+
 pub fn other_lang(lang: Lang) -> Lang {
   case lang {
     De -> En
