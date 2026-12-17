@@ -13,7 +13,7 @@ pub const site_name = "Stell mich nicht so an!"
 pub fn page(
   lang lang: Lang,
   title title: String,
-  body body: List(Element(msg)),
+  body body: Element(msg),
 ) -> Element(msg) {
   html.html([attribute.lang(lang_code(lang))], [
     html.head([], [
@@ -32,7 +32,7 @@ pub fn page(
       html.header([], [
         html.a([attribute.href(home_path(lang))], [html.text(site_name)]),
       ]),
-      html.main([], body),
+      html.main([], [body]),
       html.footer([], []),
     ]),
   ])

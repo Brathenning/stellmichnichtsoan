@@ -836,7 +836,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 
 - `gleeunit` unit tests (pure `domain/` validation, country config, HMAC/OTP logic).
 - `wisp/testing` for route tests without a running server.
-- Views: **snapshot tests with `birdie`** on `element.to_readable_string` (layout, each page, both languages); snapshots committed in `birdie_snapshots/`, reviewed with `just snap`.
+- Views: **snapshot tests with `birdie`** on `element.to_readable_string` (layout, each page, both languages); snapshots committed in `test/birdie_snapshots/`, reviewed with `just snap`.
 - Critical view rules as **explicit assertions** with `lustre/dev/query` (e.g. "no numbers below min group size", "no posted-on date"), since snapshots get accepted too easily.
 - Views get no volatile data directly (current time, random values, commit hash): passed in via `Context`/parameters, fixed in tests.
 - DB tests against docker-compose Postgres inside rolled-back transactions.
@@ -896,6 +896,7 @@ Development currently happens on Windows: external commands (`python3`/`py`, `ag
 - When to enable further countries (DE likely next; CH only with someone who knows the market).
 - Domain: `.at` (planned: `stell-mich-nicht-so-an.at`) vs. additionally `.de`; availability and trademark check for the name pending.
 - Funding (see §16).
+- German tagline (§16.0): current "Verifizierte Bewertungen von Bewerbungsprozessen" sounds clunky; find a better one.
 
 ---
 

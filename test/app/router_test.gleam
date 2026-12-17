@@ -15,13 +15,13 @@ fn get(path: String) {
 pub fn home_is_german_test() {
   let response = get("/")
   assert response.status == 200
-  assert string.contains(simulate.read_body(response), "Hallo")
+  assert string.contains(simulate.read_body(response), "lang=\"de\"")
 }
 
 pub fn home_is_english_under_en_test() {
   let response = get("/en")
   assert response.status == 200
-  assert string.contains(simulate.read_body(response), "Hello")
+  assert string.contains(simulate.read_body(response), "lang=\"en\"")
 }
 
 pub fn trailing_slash_is_the_same_page_test() {

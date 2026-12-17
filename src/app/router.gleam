@@ -1,4 +1,5 @@
 import app/i18n
+import app/pages/home
 import app/web
 import wisp
 
@@ -17,14 +18,7 @@ fn handle_localized(
   segments: List(String),
 ) -> wisp.Response {
   case segments {
-    [] -> handle_homepage(ctx)
+    [] -> home.handle(ctx)
     _ -> wisp.not_found()
-  }
-}
-
-fn handle_homepage(ctx: web.Context) -> wisp.Response {
-  case ctx.lang {
-    i18n.De -> wisp.html_response("Hallo", 200)
-    i18n.En -> wisp.html_response("Hello", 200)
   }
 }

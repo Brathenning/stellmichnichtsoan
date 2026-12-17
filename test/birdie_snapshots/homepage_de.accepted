@@ -1,0 +1,21 @@
+---
+version: 2.0.3
+title: homepage de
+file: ./test/app/pages/home_test.gleam
+test_name: homepage_de_test
+---
+<hgroup>
+  <h1>
+    Stell mich nicht so an!
+  </h1>
+  <p>
+    Verifizierte Bewertungen von Bewerbungsprozessen
+  </p>
+</hgroup>
+<form action="/suche" method="get">
+  <input aria-label="Unternehmen suchen" name="q" placeholder="Unternehmen ABC" type="search">
+  <button>
+    Suchen
+  </button>
+</form>
+
