@@ -824,7 +824,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 | Jobs | `gleam_otp` actor (later maybe `grind`) |
 | Config | `envoy` |
 | Utils | `gleam_json`, `gleam_time`, `simplifile` |
-| Tests | `gleeunit`, `wisp/testing`, Lustre test modules, docker-compose Postgres |
+| Tests | `gleeunit`, `birdie` (view snapshots), `wisp/testing`, `lustre/dev/query`, docker-compose Postgres |
 | Ops | Docker, Caddy, Hetzner (EU), restic/rclone backups |
 
 ### 11.1 Configuration (env vars)
@@ -836,7 +836,9 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 
 - `gleeunit` unit tests (pure `domain/` validation, country config, HMAC/OTP logic).
 - `wisp/testing` for route tests without a running server.
-- Lustre test modules for views (e.g. "hidden below min group size").
+- Views: **snapshot tests with `birdie`** on `element.to_readable_string` (layout, each page, both languages); snapshots committed in `birdie_snapshots/`, reviewed with `just snap`.
+- Critical view rules as **explicit assertions** with `lustre/dev/query` (e.g. "no numbers below min group size", "no posted-on date"), since snapshots get accepted too easily.
+- Views get no volatile data directly (current time, random values, commit hash): passed in via `Context`/parameters, fixed in tests.
 - DB tests against docker-compose Postgres inside rolled-back transactions.
 - DKIM fixtures signed with a test key.
 

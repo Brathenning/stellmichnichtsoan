@@ -27,6 +27,10 @@ dev:
 test:
     gleam test
 
+# Review new/changed view snapshots (accept or reject each diff).
+snap:
+    gleam run -m birdie
+
 # Format the code and type-check it.
 check:
     gleam format
