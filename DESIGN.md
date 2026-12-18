@@ -824,11 +824,11 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 | Jobs | `gleam_otp` actor (later maybe `grind`) |
 | Config | `envoy` |
 | Utils | `gleam_json`, `gleam_time`, `simplifile` |
-| Tests | `gleeunit`, `birdie` (view snapshots), `wisp/testing`, `lustre/dev/query`, docker-compose Postgres |
+| Tests | `gleeunit`, `birdie` (view snapshots), `wisp/simulate`, `lustre/dev/query`; DB tests against a separate `app_test` database (`just test-db`), each test inside a transaction that is always rolled back (`test_db.with_db`) |
 | Ops | Docker, Caddy, Hetzner (EU), restic/rclone backups |
 
 ### 11.1 Configuration (env vars)
-`DATABASE_URL`, `SECRET_KEY_BASE`, `EMAIL_HMAC_KEY`, `PROOF_AGE_RECIPIENT`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`, `MIN_GROUP_SIZE`, `PUBLISH_DELAY_DAYS_MIN`, `PUBLISH_DELAY_DAYS_MAX`, `MAIL_MODE` (dev/prod), `ADMIN_EMAIL_HMACS`, `ADMIN_PORT` (default 8001, bound to 127.0.0.1), `DEFAULT_COUNTRY` (AT), `ENABLED_COUNTRIES` (AT)
+`DATABASE_URL`, `TEST_DATABASE_URL` (tests only, defaults to the local `app_test`), `SECRET_KEY_BASE`, `EMAIL_HMAC_KEY`, `PROOF_AGE_RECIPIENT`, `MAIL_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`, `MIN_GROUP_SIZE`, `PUBLISH_DELAY_DAYS_MIN`, `PUBLISH_DELAY_DAYS_MAX`, `MAIL_MODE` (dev/prod), `ADMIN_EMAIL_HMACS`, `ADMIN_PORT` (default 8001, bound to 127.0.0.1), `DEFAULT_COUNTRY` (AT), `ENABLED_COUNTRIES` (AT)
 
 ---
 

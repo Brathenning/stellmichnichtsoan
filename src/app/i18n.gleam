@@ -15,6 +15,7 @@ pub type Key {
   HomeDescription
   Impressum
   PrivacyPolicy
+  CompanyDescription(name: String)
 }
 
 pub fn t(lang: Lang, key: Key) -> String {
@@ -34,6 +35,8 @@ fn de(key: Key) -> String {
       "Anonyme, verifizierte Bewertungen von Bewerbungsprozessen: Wie lange warten Bewerber:innen, wie fair ist der Ablauf?"
     Impressum -> "Impressum"
     PrivacyPolicy -> "Datenschutz"
+    CompanyDescription(name:) ->
+      "Wie gut behandelt " <> name <> " Bewerber:innen?"
   }
 }
 
@@ -47,6 +50,8 @@ fn en(key: Key) -> String {
       "Honest, verified reviews of how companies treat applicants: How long do applicants have to wait, how fair is the process?"
     Impressum -> "Legal notice (Impressum)"
     PrivacyPolicy -> "Privacy policy"
+    CompanyDescription(name:) ->
+      "How well does " <> name <> " treat applicants?"
   }
 }
 

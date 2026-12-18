@@ -1,0 +1,9 @@
+---
+version: 2.0.3
+title: unternehmen de
+file: ./test/app/pages/company_test.gleam
+test_name: impressum_de_test
+---
+<h1>
+  Testunternehmen
+</h1>

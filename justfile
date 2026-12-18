@@ -35,6 +35,10 @@ migrate-down:
 migrations:
     gleam run -m cigogne show
 
+# Fill the dev database with example data (wipes companies first).
+seed:
+    docker compose exec -T postgres psql -U app app_dev -v ON_ERROR_STOP=1 < priv/dev/seed.sql
+
 # Regenerate typed Gleam functions from src/app/sql/*.sql (needs a migrated DB).
 sql:
     gleam run -m squirrel
@@ -43,8 +47,13 @@ sql:
 dev:
     gleam run
 
-# Run the tests.
-test:
+# Create the test database if missing and apply all migrations to it.
+test-db:
+    docker compose exec -T postgres psql -U app -d app_dev -tAc "select 1 from pg_database where datname = 'app_test'" | grep -q 1 || docker compose exec -T postgres createdb -U app app_test
+    DATABASE_URL=postgres://app:app@localhost:5432/app_test gleam run -m cigogne all
+
+# Run the tests (prepares the test database first).
+test: test-db
     gleam test
 
 # Review new/changed view snapshots (accept or reject each diff).

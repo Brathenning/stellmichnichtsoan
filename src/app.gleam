@@ -14,21 +14,25 @@ import wisp
 import wisp/wisp_mist
 
 pub fn main() {
-  let db_pool_name = process.new_name("db_pool")
+  // --- Configuration: read everything up front, crash early if broken ---
   let assert Ok(db_url_string) = envoy.get("DATABASE_URL")
     as "DATABASE_URL is not set (did you start with `just dev`?)"
+  let db_pool_name = process.new_name("db_pool")
   let assert Ok(db_config) = pog.url_config(db_pool_name, db_url_string)
-  // Here we generate a secret key, but in a real application you would want to
-  // load this from somewhere so that it is not regenerated on every restart.
-  let secret_key_base = wisp.random_string(64)
+    as "DATABASE_URL is not a valid Postgres URL"
 
   let url_string =
     envoy.get("PUBLIC_URL") |> result.unwrap("http://localhost:8000")
-  let assert Ok(priv_directory) = wisp.priv_directory("app")
   let assert Ok(public_url) = url_needs_scheme_host(uri.parse(url_string))
-    as "PUBLIC_URL not parsed, might be lacking schema or host"
+    as "PUBLIC_URL not parsed, might be lacking scheme or host"
+
+  // TODO: load from the environment, so sessions survive restarts (step 4).
+  let secret_key_base = wisp.random_string(64)
+
+  let assert Ok(priv_directory) = wisp.priv_directory("app")
   let assert Ok(pages) = content.load(priv_directory <> "/content")
 
+  // --- Context: what every request handler gets ---
   let ctx =
     Context(
       lang: i18n.De,
@@ -38,10 +42,9 @@ pub fn main() {
       db: pog.named_connection(db_pool_name),
       pages: pages,
     )
-
-  // The handle_request function is partially applied with the context to make
-  // the request handler function that only takes a request.
   let handler = router.handle_request(_, ctx)
+
+  // --- Processes: DB pool first, the web server depends on it ---
   let assert Ok(_) =
     supervisor.new(supervisor.RestForOne)
     |> supervisor.add(pog.supervised(db_config))
@@ -53,8 +56,7 @@ pub fn main() {
     )
     |> supervisor.start
 
-  // The web server runs in new Erlang process, so put this one to sleep while
-  // it works concurrently.
+  // The supervisor runs the children in their own processes; keep main alive.
   process.sleep_forever()
 }
 

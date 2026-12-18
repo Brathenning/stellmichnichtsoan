@@ -3,12 +3,24 @@
 import app/i18n
 import app/router
 import app/test_context
+import app/test_db
+import app/web
 import gleam/http
 import gleam/string
+import pog
 import wisp/simulate
 
 fn get(path: String) {
   let ctx = test_context.test_context(rel_path: "/", lang: i18n.De)
+  router.handle_request(simulate.request(http.Get, path), ctx)
+}
+
+fn get_db(path: String, db: pog.Connection) {
+  let ctx =
+    web.Context(
+      ..test_context.test_context(rel_path: "/", lang: i18n.De),
+      db: db,
+    )
   router.handle_request(simulate.request(http.Get, path), ctx)
 }
 
@@ -49,4 +61,43 @@ pub fn slug_de_test() {
 
 pub fn slug_en_test() {
   assert get("/en/datenschutz").status == 200
+}
+
+// --- Company page (needs the test database, see test_db.gleam) ---
+pub fn approved_company_test() {
+  let company_name = "Test Bestätigt GmbH"
+  use db <- test_db.with_db
+  insert_company(db, "test-bestaetigt-gmbh", company_name, True)
+  let response = get_db("/unternehmen/test-bestaetigt-gmbh", db)
+  assert response.status == 200
+  assert string.contains(simulate.read_body(response), company_name)
+}
+
+pub fn unapproved_company_test() {
+  use db <- test_db.with_db
+  insert_company(db, "test-unbestaetigt-gmbh", "Test Unbestätigt GmbH", False)
+  assert get_db("/unternehmen/test-unbestaetigt-gmbh", db).status == 404
+}
+
+pub fn unknown_slug_company_test() {
+  use db <- test_db.with_db
+  assert get_db("/unternehmen/gibts-nicht", db).status == 404
+}
+
+fn insert_company(
+  db: pog.Connection,
+  slug: String,
+  name: String,
+  approved: Bool,
+) -> Nil {
+  let assert Ok(_) =
+    pog.query(
+      "insert into companies (slug, name, approved) values 
+  ($1, $2, $3)",
+    )
+    |> pog.parameter(pog.text(slug))
+    |> pog.parameter(pog.text(name))
+    |> pog.parameter(pog.bool(approved))
+    |> pog.execute(db)
+  Nil
 }
