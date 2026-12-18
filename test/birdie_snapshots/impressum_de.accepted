@@ -8,6 +8,7 @@ test_name: impressum_de_test
   <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="Offenlegung und Impressum gemäß §5 ECG und §25 MedienG, Kontakt." name="description">
     <title>
       Impressum · Stell mich nicht so an!
     </title>
@@ -66,6 +67,21 @@ test_name: impressum_de_test
       </ul>
 
     </main>
-    <footer></footer>
+    <footer>
+      <nav>
+        <ul>
+          <li>
+            <a href="/impressum">
+              Impressum
+            </a>
+          </li>
+          <li>
+            <a href="/datenschutz">
+              Datenschutz
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </footer>
   </body>
 </html>

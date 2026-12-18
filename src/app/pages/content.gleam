@@ -18,5 +18,10 @@ pub fn handle(ctx: web.Context, slug: String) -> wisp.Response {
 }
 
 pub fn view(page: content.Page, ctx: web.Context) -> element.Element(Nil) {
-  layout.page(title: page.title, body: page.body, ctx:)
+  layout.page(
+    title: page.title,
+    body: page.body,
+    description: page.description,
+    ctx:,
+  )
 }

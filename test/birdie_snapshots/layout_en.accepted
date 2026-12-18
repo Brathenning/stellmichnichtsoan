@@ -8,6 +8,7 @@ test_name: layout_en_test
   <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="This is a test" name="description">
     <title>
       Test page · Stell mich nicht so an!
     </title>
@@ -31,6 +32,21 @@ test_name: layout_en_test
         Content
       </p>
     </main>
-    <footer></footer>
+    <footer>
+      <nav>
+        <ul>
+          <li>
+            <a href="/en/impressum">
+              Legal notice (Impressum)
+            </a>
+          </li>
+          <li>
+            <a href="/en/datenschutz">
+              Privacy policy
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </footer>
   </body>
 </html>

@@ -20,8 +20,8 @@ pub fn view(lang: Lang) -> Element(msg) {
         html.input([
           attribute.name("q"),
           attribute.type_("search"),
-          attribute.aria_label(i18n.t(lang, i18n.InputAriaLabel)),
-          attribute.placeholder(i18n.t(lang, i18n.InputPlaceholder)),
+          attribute.aria_label(i18n.t(lang, i18n.CompanyInputAriaLabel)),
+          attribute.placeholder(i18n.t(lang, i18n.CompanyInputPlaceholder)),
         ]),
         html.button([], [html.text(i18n.t(lang, i18n.SearchButton))]),
       ],
@@ -34,6 +34,7 @@ pub fn handle(ctx: web.Context) -> wisp.Response {
     layout.page(
       title: i18n.t(ctx.lang, i18n.Tagline),
       body: view(ctx.lang),
+      description: i18n.t(ctx.lang, i18n.HomeDescription),
       ctx: ctx,
     )
       |> element.to_document_string,

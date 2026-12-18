@@ -9,6 +9,7 @@ pub fn layout_de_test() {
   layout.page(
     ctx: test_context.test_context(lang: i18n.De, rel_path: "/testseite"),
     title: "Testseite",
+    description: "Das ist ein Test",
     body: html.p([], [html.text("Inhalt")]),
   )
   |> element.to_readable_string
@@ -19,6 +20,7 @@ pub fn layout_en_test() {
   layout.page(
     ctx: test_context.test_context(lang: i18n.En, rel_path: "/testseite"),
     title: "Test page",
+    description: "This is a test",
     body: html.p([], [html.text("Content")]),
   )
   |> element.to_readable_string

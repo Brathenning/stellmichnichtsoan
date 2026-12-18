@@ -1,6 +1,6 @@
-//// The shared page shell around every view (DESIGN.md §6.1).
-//// Header/footer content (search box, language switch, legal links)
-//// follows in later steps.
+//// The shared page shell around every view (DESIGN.md §6.1):
+//// <head> with canonical/hreflang, header with home link and language
+//// switch, footer with legal links.
 
 import app/i18n
 import app/web
@@ -10,12 +10,10 @@ import lustre/element/html
 
 pub const site_name = "Stell mich nicht so an!"
 
-// TODO(human): language switch in the header, plus canonical and hreflang
-// links in <head> (DESIGN.md §6.1, §6.2, §6.9). Needs the current path.
-
 /// Wraps a page's content in <html>, <head>, header and footer.
 pub fn page(
   title title: String,
+  description description: String,
   body body: Element(msg),
   ctx ctx: web.Context,
 ) -> Element(msg) {
@@ -25,6 +23,10 @@ pub fn page(
       html.meta([
         attribute.name("viewport"),
         attribute.content("width=device-width, initial-scale=1"),
+      ]),
+      html.meta([
+        attribute.name("description"),
+        attribute.content(description),
       ]),
       html.title([], title <> " · " <> site_name),
       html.link([
@@ -68,7 +70,26 @@ pub fn page(
         ),
       ]),
       html.main([], [body]),
-      html.footer([], []),
+      html.footer([], [
+        html.nav([], [
+          html.ul([], [
+            footer_link(ctx, "/impressum", i18n.Impressum),
+            footer_link(ctx, "/datenschutz", i18n.PrivacyPolicy),
+          ]),
+        ]),
+      ]),
+    ]),
+  ])
+}
+
+fn footer_link(
+  ctx: web.Context,
+  path: String,
+  label: i18n.Key,
+) -> Element(msg) {
+  html.li([], [
+    html.a([attribute.href(i18n.path(ctx.lang, path))], [
+      html.text(i18n.t(ctx.lang, label)),
     ]),
   ])
 }

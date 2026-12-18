@@ -19,6 +19,26 @@ db-stop:
 psql:
     docker compose exec postgres psql -U app app_dev
 
+# Create a new, empty migration file in priv/migrations.
+migration name:
+    gleam run -m cigogne new --name {{name}}
+
+# Apply all pending migrations.
+migrate:
+    gleam run -m cigogne all
+
+# Roll back the last applied migration.
+migrate-down:
+    gleam run -m cigogne down
+
+# Show which migrations are applied.
+migrations:
+    gleam run -m cigogne show
+
+# Regenerate typed Gleam functions from src/app/sql/*.sql (needs a migrated DB).
+sql:
+    gleam run -m squirrel
+
 # Run the app.
 dev:
     gleam run

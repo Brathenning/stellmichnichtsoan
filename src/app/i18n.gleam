@@ -10,8 +10,11 @@ pub type Lang {
 pub type Key {
   Tagline
   SearchButton
-  InputAriaLabel
-  InputPlaceholder
+  CompanyInputAriaLabel
+  CompanyInputPlaceholder
+  HomeDescription
+  Impressum
+  PrivacyPolicy
 }
 
 pub fn t(lang: Lang, key: Key) -> String {
@@ -25,8 +28,12 @@ fn de(key: Key) -> String {
   case key {
     Tagline -> "Verifizierte Bewertungen von Bewerbungsprozessen"
     SearchButton -> "Suchen"
-    InputAriaLabel -> "Unternehmen suchen"
-    InputPlaceholder -> "Unternehmen ABC"
+    CompanyInputAriaLabel -> "Unternehmen suchen"
+    CompanyInputPlaceholder -> "Unternehmen ABC"
+    HomeDescription ->
+      "Anonyme, verifizierte Bewertungen von Bewerbungsprozessen: Wie lange warten Bewerber:innen, wie fair ist der Ablauf?"
+    Impressum -> "Impressum"
+    PrivacyPolicy -> "Datenschutz"
   }
 }
 
@@ -34,8 +41,12 @@ fn en(key: Key) -> String {
   case key {
     Tagline -> "Honest, verified reviews of how companies treat applicants"
     SearchButton -> "Search"
-    InputAriaLabel -> "Search for companies"
-    InputPlaceholder -> "Company XYZ"
+    CompanyInputAriaLabel -> "Search for companies"
+    CompanyInputPlaceholder -> "Company XYZ"
+    HomeDescription ->
+      "Honest, verified reviews of how companies treat applicants: How long do applicants have to wait, how fair is the process?"
+    Impressum -> "Legal notice (Impressum)"
+    PrivacyPolicy -> "Privacy policy"
   }
 }
 

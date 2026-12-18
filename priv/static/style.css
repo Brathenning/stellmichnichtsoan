@@ -6,3 +6,20 @@ body {
   margin: 0 auto;
   padding: 1rem;
 }
+
+/* Header: home link left, language switch right. */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+/* Footer links in a row, without list bullets. */
+footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
