@@ -42,3 +42,11 @@ pub fn static_files_are_served_test() {
   let response = get("/static/style.css")
   assert response.status == 200
 }
+
+pub fn slug_de_test() {
+  assert get("/impressum").status == 200
+}
+
+pub fn slug_en_test() {
+  assert get("/en/datenschutz").status == 200
+}

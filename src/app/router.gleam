@@ -1,4 +1,5 @@
 import app/i18n
+import app/pages/content
 import app/pages/home
 import app/web
 import gleam/string
@@ -21,6 +22,7 @@ fn handle_localized(
   let ctx = web.Context(..ctx, rel_path: "/" <> string.join(segments, "/"))
   case segments {
     [] -> home.handle(ctx)
+    [slug] -> content.handle(ctx, slug)
     _ -> wisp.not_found()
   }
 }

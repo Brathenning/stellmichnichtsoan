@@ -1,3 +1,4 @@
+import app/content
 import app/i18n
 import app/router
 import app/web.{Context}
@@ -17,14 +18,17 @@ pub fn main() {
 
   let url_string =
     envoy.get("PUBLIC_URL") |> result.unwrap("http://localhost:8000")
+  let assert Ok(priv_directory) = wisp.priv_directory("app")
   let assert Ok(public_url) = url_needs_scheme_host(uri.parse(url_string))
-  // A context is constructed holding the static directory path.
+  let assert Ok(pages) = content.load(priv_directory <> "/content")
+
   let ctx =
     Context(
       lang: i18n.De,
-      static_directory: static_directory(),
+      static_directory: priv_directory <> "/static",
       rel_path: "/",
       public_url: public_url,
+      pages: pages,
     )
 
   // The handle_request function is partially applied with the context to make
@@ -50,13 +54,4 @@ fn url_needs_scheme_host(result: Result(uri.Uri, Nil)) -> Result(uri.Uri, Nil) {
       _, _ -> Error(Nil)
     }
   })
-}
-
-fn static_directory() -> String {
-  // The priv directory is where we store non-Gleam and non-Erlang files,
-  // including static assets to be served.
-  // This function returns an absolute path and works both in development and in
-  // production after compilation.
-  let assert Ok(priv_directory) = wisp.priv_directory("app")
-  priv_directory <> "/static"
 }

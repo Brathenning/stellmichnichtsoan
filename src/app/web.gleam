@@ -1,7 +1,9 @@
 //// What every request handler gets: the Context and the shared middleware
 //// (DESIGN.md §5.3).
 
+import app/content
 import app/i18n.{type Lang}
+import gleam/dict
 import gleam/uri
 import wisp
 
@@ -14,6 +16,7 @@ pub type Context {
     static_directory: String,
     rel_path: String,
     public_url: uri.Uri,
+    pages: dict.Dict(#(Lang, String), content.Page),
   )
 }
 

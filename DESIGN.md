@@ -469,7 +469,7 @@ Goal: **as short as possible by default**; details are optional.
 
 ### 6.8 Content pages
 
-Lustre views via the same layout; long text loaded from `priv/content/{de,en}/<slug>.md` (Markdown with a frontmatter block for `title` and `description`) and rendered once at startup with **`mork`** + **`mork_to_lustre`** into Lustre elements (chosen over `jot`/Djot: Markdown is familiar to contributors). Raw HTML blocks inside Markdown still pass through unescaped — acceptable only because these files come from the repo, never from users. Same slugs in both languages; a test checks every page exists in both.
+Lustre views via the same layout; long text loaded from `priv/content/{de,en}/<slug>.md` (Markdown with a frontmatter block for `title` and `description`) and rendered once at startup with **`mork`** + **`mork_to_lustre`** into Lustre elements (chosen over `jot`/Djot: Markdown is familiar to contributors). Raw HTML blocks inside Markdown still pass through unescaped — acceptable only because these files come from the repo, never from users. Same slugs in both languages; a test checks every page exists in both. Loading lives in `app/content` (pure data, no web imports), the handler in `app/pages/content`; the loaded `Dict(#(Lang, slug), Page)` sits in `Context`, and the router's `[slug]` branch looks it up (unknown slug → 404). Any malformed file stops the app at startup.
 
 Pages are organised by the reader's question, not by system part:
 
