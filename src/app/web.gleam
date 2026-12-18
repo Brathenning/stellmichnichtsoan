@@ -5,6 +5,7 @@ import app/content
 import app/i18n.{type Lang}
 import gleam/dict
 import gleam/uri
+import pog
 import wisp
 
 /// Everything a handler needs besides the request. Built once in `main`;
@@ -16,6 +17,7 @@ pub type Context {
     static_directory: String,
     rel_path: String,
     public_url: uri.Uri,
+    db: pog.Connection,
     pages: dict.Dict(#(Lang, String), content.Page),
   )
 }
