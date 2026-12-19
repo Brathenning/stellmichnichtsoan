@@ -113,3 +113,45 @@ on
   |> pog.returning(decoder)
   |> pog.execute(db)
 }
+
+/// A row you get from running the `search_companies` query
+/// defined in `./src/app/sql/search_companies.sql`.
+///
+/// > 🐿️ This type definition was generated automatically using v4.7.0 of the
+/// > [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub type SearchCompaniesRow {
+  SearchCompaniesRow(slug: String, name: String)
+}
+
+/// Runs the `search_companies` query
+/// defined in `./src/app/sql/search_companies.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn search_companies(
+  db: pog.Connection,
+  arg_1: String,
+) -> Result(pog.Returned(SearchCompaniesRow), pog.QueryError) {
+  let decoder = {
+    use slug <- decode.field(0, decode.string)
+    use name <- decode.field(1, decode.string)
+    decode.success(SearchCompaniesRow(slug:, name:))
+  }
+
+  "select 
+    slug,
+    name
+from
+    companies
+where approved
+  and ( immutable_unaccent(lower($1)) <% immutable_unaccent(lower(name))          -- typo-tolerant, matches part of the name
+     or immutable_unaccent(lower(name)) like '%' || immutable_unaccent(lower($1)) || '%' )   -- exact substring
+order by word_similarity(immutable_unaccent(lower($1)), immutable_unaccent(lower(name))) desc
+limit 20"
+  |> pog.query
+  |> pog.parameter(pog.text(arg_1))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
