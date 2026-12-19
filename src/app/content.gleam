@@ -3,11 +3,11 @@
 //// frontmatter (title, description). Rendered once at startup.
 
 import app/i18n.{type Lang}
+import filepath
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/list
 import gleam/result
-import gleam/string
 import lustre/element.{type Element}
 import mork
 import mork/to_lustre
@@ -64,15 +64,21 @@ fn load_file(path: String) -> Result(#(#(Lang, String), Page), LoadError) {
 }
 
 fn path_to_lang_title(path: String) -> Result(#(i18n.Lang, String), LoadError) {
-  let segmented_path = string.split(path, "/")
-  case list.reverse(segmented_path) {
-    [] | [_] -> Error(LanguageMissing(path))
-    [file, lang_code, ..] -> {
-      case string.split_once(file, "."), i18n.from_lang_code(lang_code) {
-        Ok(#(name, "md")), Ok(lang) -> Ok(#(lang, name))
-        _, Error(_) -> Error(UnknownLanguage(path))
-        Ok(_), _ -> Error(NotMarkdown(path))
-        Error(_), _ -> Error(NoExtension(path))
+  case
+    filepath.base_name(path),
+    list.reverse(filepath.split(filepath.directory_name(path)))
+  {
+    _, [] -> Error(LanguageMissing(path))
+    file, [lang_code, ..] -> {
+      case
+        filepath.extension(file),
+        filepath.strip_extension(file),
+        i18n.from_lang_code(lang_code)
+      {
+        Ok("md"), name, Ok(lang) -> Ok(#(lang, name))
+        _, _, Error(_) -> Error(UnknownLanguage(path))
+        Ok(_), _, _ -> Error(NotMarkdown(path))
+        Error(_), _, _ -> Error(NoExtension(path))
       }
     }
   }

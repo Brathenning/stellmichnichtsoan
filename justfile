@@ -52,9 +52,18 @@ test-db:
     docker compose exec -T postgres psql -U app -d app_dev -tAc "select 1 from pg_database where datname = 'app_test'" | grep -q 1 || docker compose exec -T postgres createdb -U app app_test
     DATABASE_URL=postgres://app:app@localhost:5432/app_test gleam run -m cigogne all
 
-# Run the tests (prepares the test database first).
+# Run the tests (prepares the test database first), then validate the HTML
+# the tests wrote to build/html_check.
 test: test-db
     gleam test
+    just html-check
+
+# Validate every page in build/html_check with the Nu Html Checker (the W3C
+# validator) from Docker. Fails on any HTML error. The files are written by
+# test/app/html_validity_test.gleam.
+html-check:
+    @ls build/html_check/*.html > /dev/null 2>&1 || { echo "error: no HTML files in build/html_check (run gleam test first)"; exit 1; }
+    MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/build/html_check:/check" ghcr.io/validator/validator:latest java -jar /vnu.jar --errors-only /check
 
 # Review new/changed view snapshots (accept or reject each diff).
 snap:

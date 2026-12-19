@@ -87,11 +87,11 @@ pub fn unknown_slug_company_test() {
   assert get("/unternehmen/gibts-nicht", db).status == 404
 }
 
-fn insert_company(
-  db: pog.Connection,
-  slug: String,
-  name: String,
-  approved: Bool,
+pub fn insert_company(
+  db_connection db: pog.Connection,
+  slug slug: String,
+  name name: String,
+  approved approved: Bool,
 ) -> Nil {
   let assert Ok(_) =
     pog.query(

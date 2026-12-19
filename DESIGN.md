@@ -38,8 +38,22 @@
 | Salary transparency | enum | basic | How openly the company handled salary — one scale for all countries, see §2.1.2. Low identification risk, high pressure value |
 | Written review | text | basic | Max. 5000 characters |
 | Speed / decorum / transparency | 1–5 each | details | |
-| Field | reference (DB) | details | Short, deliberately chosen list, oriented on **education / profession** (e.g. Software Engineering), not on hiring procedures: how a process works depends as much on the kind of organisation as on the field. No per-field rules in code, so fields are data with `name_de`/`name_en`; new ones are added by migration only. The list follows the **AMS Berufsbereiche** (Austrian employment service), which users in AT already know; slugs are short umbrella terms (`kaufmaennisch`), the full names list the subfields |
+| Field | reference (DB) | details | Middle level of a three-level taxonomy **area → field → role** (§2.1.2). Fields are the ranking unit ("best employers in …"), fine enough that people in one field care about its ranking (e.g. Finanzen separate from Büro/Verwaltung) |
 | Role | reference (DB) | details | List per field (e.g. Backend, Frontend, Data, DevOps), grows over time; stored with `name_de`/`name_en` — replaces free-text job title |
+
+#### 2.1.2 Job taxonomy: area → field → role
+
+Three levels, each with its own purpose; oriented on **education / profession**, not on hiring procedures (those depend as much on the kind of organisation). Inspired by the AMS levels (Berufsbereiche → Berufsobergruppen → Berufe), which users in AT know.
+
+| Level | Purpose | Changes | Example |
+|---|---|---|---|
+| **Area** (~15) | Home navigation (fields grouped by area); last fallback level | almost never (migration) | Büro & Wirtschaft |
+| **Field** | Ranking unit, field pages | rarely, deliberately (migration) | Finanzen |
+| **Role** | SEO landing pages ("LKW-Fahrerin Bewerbung"), finest detail | grows over time | Buchhaltung |
+
+- A review stores **field** and optionally **role** (the role must belong to the field); the area follows from the field.
+- Every level has a short display `name_*` and an optional longer `description_*` (subfields, synonyms) used on its page and by search, so navigation stays short while the long AMS-style wording still helps findability.
+- Slugs are short umbrella terms and never change (they are URLs). **Role slugs are unique across all fields**, since role pages live at `/{country}/berufe/{role}`.
 | Experience level | enum | details | See §2.1.1 |
 | Process parts | booleans | details | Take-home (+ hours, paid?), assessment center, trial day, personality test, references before offer |
 | Salary band | min/max | details | Stored as the band's bounds (annual, country currency); bands defined per country — see §2.1.1, §2.4 |
@@ -228,8 +242,8 @@ Dates serve readers for **recency** and **trends** only — a year suffices for 
 Same detail is safe at a large corporation and identifying at a 15-person startup. Instead of fixed rules:
 
 - Store the most detailed bucket (e.g. Backend / Senior / €60–70k).
-- At render time, show a level only if ≥ *k* reviews for that company share the value; otherwise roll up one level: `Backend` → `Software Engineering` → hidden. Same for salary bands (→ wider band → hidden) and country (→ "all countries").
-- Implemented as one `group by` query with a fallback level.
+- At render time, show a level only if ≥ *k* reviews for that company share the value; otherwise roll up one level: role → field → area → hidden (e.g. `Buchhaltung` → `Finanzen` → `Büro & Wirtschaft`). More levels mean more fallback steps, so thin data still shows *something*. Same for salary bands (→ wider band → hidden) and country (→ "all countries").
+- Implemented as one aggregate query with `group by rollup (area, field, role)`, which computes every level at once; the page picks the most detailed level that meets *k*.
 
 ---
 
@@ -301,7 +315,8 @@ German is the default language **without prefix**; English lives under `/en/` wi
 /                                       home (DE)
 /suche?q=acme                           search
 /unternehmen/{slug}                     company page (all countries, per-country breakdown)
-/{country}/branchen/{field}             field ranking per country, e.g. /at/branchen/softwareentwicklung
+/{country}/branchen/{field}             field ranking per country, e.g. /at/branchen/finanzen
+/{country}/berufe/{role}                role page per country (aggregates only), e.g. /at/berufe/lkw-fahrer
 /anmelden                               login
 /bewertung/…                            review form steps
 /konto                                  account view
@@ -383,7 +398,7 @@ Server-rendered pages are fully indexable — crawlers receive complete HTML, re
 
 Home (`/`, `/en/`):
 - Search box (GET form → `/suche?q=…`).
-- List of fields for the default country → `/at/branchen/{field}` (country switcher once more countries are enabled).
+- Fields **grouped by area** for the default country → `/at/branchen/{field}`; each area is a `<details>`/`<summary>` (no JS), showing short names only (country switcher once more countries are enabled).
 - A few global numbers (verified reviews, companies, overall ghosting rate).
 - Link to "How it works".
 - **No "recently reviewed" list** (would leak publication timing, undermining the random delay) — use "most reviewed" or a random selection.
@@ -412,6 +427,11 @@ Search (`/suche?q=…`):
 - Minimum reviews to be ranked (e.g. 5); others listed separately as "not enough reviews yet".
 - Clear direction indicators (low ghosting = good).
 - Pagination above ~50 companies.
+
+**Role page** (`/{country}/berufe/{role}`):
+- Landing page for searches like "LKW-Fahrerin Bewerbung": role name and description, its field and area, and a list of companies with **aggregated** numbers only, never individual reviews.
+- Every number follows adaptive granularity (§4.4): with too few reviews for the role, show the field's (or area's) numbers and say so. The page is useful for search even with thin data.
+- Company links carry the context: `/unternehmen/{slug}?beruf={role}` opens the company page with the breakdown for that role (or its rollup). Its canonical URL is the company page **without** the parameter, so filtered variants are not indexed as duplicates.
 
 ### 6.5 Review form (server-rendered, decision still open)
 
@@ -525,22 +545,34 @@ create table company_ats_senders (       -- hand-curated: which ATS sender belon
   primary key (ats_domain, sender_pattern)
 );
 
--- Fields: short, deliberate list, added by migration only (no admin UI).
--- The slug is also the URL segment (/at/branchen/{slug}), so it never changes.
-create table fields (
+-- Job taxonomy area → field → role (§2.1.2). Areas and fields are added by
+-- migration only; slugs are URL segments and never change.
+create table areas (
   slug text primary key,
-  name_de text not null,
-  name_en text not null
+  name_de text not null,             -- short, for navigation
+  name_en text not null,
+  description_de text,               -- longer: subfields, synonyms (page + search)
+  description_en text
 );
 
--- Roles grow over time; names stored per language.
+create table fields (
+  slug text primary key,             -- /at/branchen/{slug}
+  area text not null references areas(slug),
+  name_de text not null,
+  name_en text not null,
+  description_de text,
+  description_en text
+);
+
+-- Roles grow over time.
 create table roles (
   id int generated always as identity primary key,
   field text not null references fields(slug),
-  slug text not null,
+  slug text not null unique,         -- /at/berufe/{slug}, unique across fields
   name_de text not null,
   name_en text not null,
-  unique (field, slug)
+  description_de text,
+  description_en text
 );
 
 create table accounts (
@@ -889,7 +921,7 @@ Development currently happens on Windows: external commands (`python3`/`py`, `ag
 ## 15. Open questions
 
 - Exact proof retention period (12 vs 24 months) — confirm with lawyer.
-- Roles per field (own list vs. ESCO/ISCO); fields are decided, see below.
+- Exact area/field/role lists (based on AMS levels, §2.1.2); gender-inclusive role names in German ("LKW-Fahrer:in").
 - Organisation type (university, NGO, start-up, corporation, gastronomy, …) as a company attribute: hiring processes may differ more by organisation type than by field. Would be a filter/breakdown dimension, not a per-field rule.
 - Final salary band boundaries for AT (10k steps proposed); input as monthly × 14 or annual.
 - Whether to switch to half-years if mid-year process changes should be visible.
