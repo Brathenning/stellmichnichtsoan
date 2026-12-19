@@ -817,7 +817,7 @@ Operated from Vienna under (probably) a `.at` domain → **Austrian law applies 
 | Language/runtime | Gleam on BEAM (server); Gleam → JS only if a client component is added |
 | HTTP | `mist`, `wisp` (v2, includes `wisp/wisp_mist`) |
 | Views | `lustre` server-rendered; optional `lustre` client component(s) for the review form later |
-| Build | plain CSS served from `priv/static`; `lustre_dev_tools` only if a client component is added |
+| Build | plain CSS served from `priv/static` (classless base stylesheet + own `style.css`), **all assets self-hosted**: no CDNs or third-party fonts, since every external request leaks the visitor's IP (cf. LG München, Google Fonts, 2022); `lustre_dev_tools` only if a client component is added |
 | Database | PostgreSQL (+ `pg_trgm`, `unaccent`, materialized views), `pog`, `squirrel`, `cigogne` |
 | Content pages | Markdown via `mork` + `mork_to_lustre`, rendered at startup |
 | i18n | own `i18n` module (DE/EN), no package needed |
@@ -873,6 +873,7 @@ Ordered as thin end-to-end slices (walking skeleton) rather than layers: somethi
 0. **Setup**: justfile, Postgres via docker-compose, "Hello" page served by wisp + mist.
 1. **Pure domain**: review types, buckets, outcome stages, salary transparency, `country_config`, validation — tested with gleeunit, no web or DB code.
 2. **Layout & static pages**: server-rendered Lustre views, `layout.page`, i18n module (DE/EN), routing with `/en/`, content pages.
+   - **2.7 Base styling** (scheduled after 3.4, before search): a self-hosted *classless* stylesheet (Pico CSS classless or Simple.css) in `priv/static/` so semantic HTML looks decent, with the own `style.css` as a thin layer on top. A real design pass (colours, typography, logo, CSS variables) follows before the user tests in step 9.
 3. **First DB slice**: cigogne migrations for `companies`, `company_domains`, `fields`, `roles`; squirrel; company page and home/field lists with real data; search (`pg_trgm`, `unaccent`).
 4. **Login**: OTP with hashed emails, rate limiting, signed sessions, `email` module with gcourier dev server; minimal account view.
 5. **Review form**: `reviews` table; server-rendered POST-redirect-GET forms (basic 3 steps, then "add details"), validation reusing step 1.
