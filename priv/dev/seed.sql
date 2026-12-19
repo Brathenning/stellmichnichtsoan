@@ -25,16 +25,17 @@ join companies c on c.slug = d.slug;
 truncate roles restart identity;
 
 insert into roles (field, slug, name_de, name_en) values
-  ('technik', 'backend', 'Backend-Entwicklung', 'Backend Development'),
-  ('technik', 'frontend', 'Frontend-Entwicklung', 'Frontend Development'),
-  ('technik', 'data', 'Data Science & Analytics', 'Data Science and Analytics'),
-  ('technik', 'devops', 'DevOps & Systemadministration', 'DevOps and System Administration'),
-  ('kaufmaennisch', 'buchhaltung', 'Buchhaltung & Controlling', 'Accounting and Controlling'),
-  ('kaufmaennisch', 'marketing', 'Marketing & Kommunikation', 'Marketing and Communication'),
-  ('kaufmaennisch', 'personal', 'Personalwesen', 'Human Resources'),
-  ('gesundheit-soziales', 'pflege', 'Pflege', 'Nursing'),
-  ('gesundheit-soziales', 'sozialarbeit', 'Sozialarbeit', 'Social Work'),
-  ('tourismus-freizeit', 'service', 'Service & Gastronomie', 'Service and Hospitality'),
-  ('tourismus-freizeit', 'kueche', 'Küche', 'Kitchen'),
-  ('wissenschaft-bildung', 'forschung', 'Forschung', 'Research'),
-  ('wissenschaft-bildung', 'lehre', 'Lehre & Unterricht', 'Teaching');
+  ('it-software', 'backend', 'Backend-Entwicklung', 'Backend Development'),
+  ('it-software', 'frontend', 'Frontend-Entwicklung', 'Frontend Development'),
+  ('it-software', 'data', 'Data Science & Analytics', 'Data Science and Analytics'),
+  ('it-software', 'devops', 'DevOps & Systemadministration', 'DevOps and System Administration'),
+  ('finanzen', 'buchhaltung', 'Buchhaltung & Controlling', 'Accounting and Controlling'),
+  ('marketing-kommunikation', 'marketing', 'Marketing & Kommunikation', 'Marketing and Communication'),
+  ('buero-verwaltung', 'personal', 'Personalwesen', 'Human Resources'),
+  ('verkehr', 'lkw-fahrer', 'LKW-Fahrer:in', 'Truck Driver'),
+  ('gesundheit-pflege', 'pflege', 'Pflege', 'Nursing'),
+  ('soziales', 'sozialarbeit', 'Sozialarbeit', 'Social Work'),
+  ('gastronomie', 'service', 'Service', 'Service'),
+  ('gastronomie', 'kueche', 'Küche', 'Kitchen'),
+  ('forschung-entwicklung', 'forschung', 'Forschung', 'Research'),
+  ('bildung', 'lehre', 'Lehre & Unterricht', 'Teaching');

@@ -1,11 +1,5 @@
 /* Site styles. Served at /static/style.css by wisp.serve_static. */
 
-body {
-  font-family: system-ui, sans-serif;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
 
 .link-list {
   list-style: none;
@@ -18,12 +12,3 @@ header {
   align-items: baseline;
 }
 
-/* Footer links in a row, without list bullets. */
-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}

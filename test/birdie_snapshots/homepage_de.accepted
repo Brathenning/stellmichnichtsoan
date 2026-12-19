@@ -12,24 +12,81 @@ test_name: homepage_de_test
     Verifizierte Bewertungen von Bewerbungsprozessen
   </p>
 </hgroup>
-<form action="/suche" method="get">
-  <input aria-label="Unternehmen suchen" name="q" placeholder="Unternehmen ABC" type="search">
+<form action="/suche" method="get" role="search">
+  <input aria-label="Unternehmen suchen" name="q" placeholder="Unternehmen suchen" type="search">
   <button>
     Suchen
   </button>
 </form>
-<nav aria-label="Berufsfelder">
-  <ul class="link-list">
-    <li>
-      <a href="/at/branchen/testbranche-eins">
-        Testbranche Eins
-      </a>
-    </li>
-    <li>
-      <a href="/at/branchen/testbranche-zwei">
-        Testbranche Zwei
-      </a>
-    </li>
-  </ul>
-</nav>
+<section aria-labelledby="fields">
+  <h2 id="fields">
+    Berufsfelder
+  </h2>
+  <details name="areas">
+    <summary>
+      Bereich 1
+    </summary>
+    <p class="area-description">
+      Bereich 1 Beschreibung
+    </p>
+    <ul class="link-list" role="list">
+      <li>
+        <a href="/at/branchen/testbranche-eins">
+          Testbranche 1, Bereich 1
+        </a>
+      </li>
+      <li>
+        <a href="/at/branchen/testbranche-zwei">
+          Testbranche 2, Bereich 1
+        </a>
+      </li>
+    </ul>
+  </details>
+  <details name="areas">
+    <summary>
+      Bereich 2
+    </summary>
+    <p class="area-description">
+      Bereich 2 Beschreibung
+    </p>
+    <ul class="link-list" role="list">
+      <li>
+        <a href="/at/branchen/testbranche-drei">
+          Testbranche 3, Bereich 2
+        </a>
+      </li>
+    </ul>
+  </details>
+  <details name="areas">
+    <summary>
+      Bereich 3
+    </summary>
+    <p class="area-description">
+      Bereich 3 Beschreibung
+    </p>
+    <ul class="link-list" role="list">
+      <li>
+        <a href="/at/branchen/testbranche-vier">
+          Testbranche 4, Bereich 3
+        </a>
+      </li>
+      <li>
+        <a href="/at/branchen/testbranche-fünf">
+          Testbranche 5, Bereich 3
+        </a>
+      </li>
+      <li>
+        <a href="/at/branchen/testbranche-sechs">
+          Testbranche 6, Bereich 3
+        </a>
+      </li>
+      <li>
+        <a href="/at/branchen/testbranche-sieben">
+          Testbranche 7, Bereich 3
+        </a>
+      </li>
+    </ul>
+  </details>
+
+</section>
 

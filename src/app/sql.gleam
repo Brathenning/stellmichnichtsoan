@@ -5,6 +5,7 @@
 ////
 
 import gleam/dynamic/decode
+import gleam/option.{type Option}
 import pog
 
 /// A row you get from running the `company_by_slug` query
@@ -51,7 +52,16 @@ where
 /// > [squirrel package](https://github.com/giacomocavalieri/squirrel).
 ///
 pub type ListFieldsRow {
-  ListFieldsRow(slug: String, name_de: String, name_en: String)
+  ListFieldsRow(
+    slug: String,
+    name_de: String,
+    name_en: String,
+    area_name_de: String,
+    area_name_en: String,
+    area_description_de: Option(String),
+    area_description_en: Option(String),
+    area: String,
+  )
 }
 
 /// Runs the `list_fields` query
@@ -67,10 +77,38 @@ pub fn list_fields(
     use slug <- decode.field(0, decode.string)
     use name_de <- decode.field(1, decode.string)
     use name_en <- decode.field(2, decode.string)
-    decode.success(ListFieldsRow(slug:, name_de:, name_en:))
+    use area_name_de <- decode.field(3, decode.string)
+    use area_name_en <- decode.field(4, decode.string)
+    use area_description_de <- decode.field(5, decode.optional(decode.string))
+    use area_description_en <- decode.field(6, decode.optional(decode.string))
+    use area <- decode.field(7, decode.string)
+    decode.success(ListFieldsRow(
+      slug:,
+      name_de:,
+      name_en:,
+      area_name_de:,
+      area_name_en:,
+      area_description_de:,
+      area_description_en:,
+      area:,
+    ))
   }
 
-  "select slug, name_de, name_en from fields"
+  "select 
+    fields.slug, 
+    fields.name_de, 
+    fields.name_en, 
+    areas.name_de as area_name_de, 
+    areas.name_en as area_name_en, 
+    areas.description_de as area_description_de, 
+    areas.description_en as area_description_en, 
+    areas.slug as area 
+from 
+    fields 
+inner join 
+    areas 
+on 
+    fields.area = areas.slug"
   |> pog.query
   |> pog.returning(decoder)
   |> pog.execute(db)

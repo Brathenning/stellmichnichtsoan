@@ -12,7 +12,7 @@ pub type Key {
   SearchButton
   CompanyInputAriaLabel
   CompanyInputPlaceholder
-  FieldNavAriaLabel
+  FieldHeader
   HomeDescription
   Impressum
   PrivacyPolicy
@@ -31,14 +31,14 @@ fn de(key: Key) -> String {
     Tagline -> "Verifizierte Bewertungen von Bewerbungsprozessen"
     SearchButton -> "Suchen"
     CompanyInputAriaLabel -> "Unternehmen suchen"
-    CompanyInputPlaceholder -> "Unternehmen ABC"
+    CompanyInputPlaceholder -> "Unternehmen suchen"
     HomeDescription ->
       "Anonyme, verifizierte Bewertungen von Bewerbungsprozessen: Wie lange warten Bewerber:innen, wie fair ist der Ablauf?"
     Impressum -> "Impressum"
     PrivacyPolicy -> "Datenschutz"
     CompanyDescription(name:) ->
       "Wie gut behandelt " <> name <> " Bewerber:innen?"
-    FieldNavAriaLabel -> "Berufsfelder"
+    FieldHeader -> "Berufsfelder"
   }
 }
 
@@ -47,14 +47,14 @@ fn en(key: Key) -> String {
     Tagline -> "Honest, verified reviews of how companies treat applicants"
     SearchButton -> "Search"
     CompanyInputAriaLabel -> "Search for companies"
-    CompanyInputPlaceholder -> "Company XYZ"
+    CompanyInputPlaceholder -> "Search for companies"
     HomeDescription ->
       "Honest, verified reviews of how companies treat applicants: How long do applicants have to wait, how fair is the process?"
     Impressum -> "Legal notice (Impressum)"
     PrivacyPolicy -> "Privacy policy"
     CompanyDescription(name:) ->
       "How well does " <> name <> " treat applicants?"
-    FieldNavAriaLabel -> "Career fields"
+    FieldHeader -> "Career fields"
   }
 }
 

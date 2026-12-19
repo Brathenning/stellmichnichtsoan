@@ -12,6 +12,7 @@ test_name: layout_de_test
     <title>
       Testseite · Stell mich nicht so an!
     </title>
+    <link href="/static/vendor/pico.classless.min.css" rel="stylesheet">
     <link href="/static/style.css" rel="stylesheet">
     <link href="https://example.test/testseite" hreflang="de" rel="alternate">
     <link href="https://example.test/testseite" hreflang="x-default" rel="alternate">

@@ -52,11 +52,18 @@ test-db:
     docker compose exec -T postgres psql -U app -d app_dev -tAc "select 1 from pg_database where datname = 'app_test'" | grep -q 1 || docker compose exec -T postgres createdb -U app app_test
     DATABASE_URL=postgres://app:app@localhost:5432/app_test gleam run -m cigogne all
 
+# Drop and recreate the test database, e.g. after editing a migration that
+# was already applied to it.
+test-db-reset:
+    docker compose exec -T postgres dropdb -U app --if-exists app_test
+    just test-db
+
 # Run the tests (prepares the test database first), then validate the HTML
-# the tests wrote to build/html_check.
+# the tests wrote to build/html_check. The validator runs even when tests
+# fail (e.g. an unaccepted snapshot), so you can check new HTML before
+# accepting it; the recipe still fails if either step failed.
 test: test-db
-    gleam test
-    just html-check
+    status=0; gleam test || status=1; just html-check || status=1; exit $status
 
 # Validate every page in build/html_check with the Nu Html Checker (the W3C
 # validator) from Docker. Fails on any HTML error. The files are written by

@@ -31,6 +31,10 @@ pub fn page(
       html.title([], title <> " · " <> site_name),
       html.link([
         attribute.rel("stylesheet"),
+        attribute.href("/static/vendor/pico.classless.min.css"),
+      ]),
+      html.link([
+        attribute.rel("stylesheet"),
         attribute.href("/static/style.css"),
       ]),
       html.link([
