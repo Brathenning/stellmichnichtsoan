@@ -19,3 +19,22 @@ from (values
   ('ungeprueft.at', 'noch-nicht-geprueft-gmbh')
 ) as d(domain, slug)
 join companies c on c.slug = d.slug;
+
+-- Roles: example entries for a few fields. Fields themselves come from the
+-- migration (reference data), so they are not touched here.
+truncate roles restart identity;
+
+insert into roles (field, slug, name_de, name_en) values
+  ('technik', 'backend', 'Backend-Entwicklung', 'Backend Development'),
+  ('technik', 'frontend', 'Frontend-Entwicklung', 'Frontend Development'),
+  ('technik', 'data', 'Data Science & Analytics', 'Data Science and Analytics'),
+  ('technik', 'devops', 'DevOps & Systemadministration', 'DevOps and System Administration'),
+  ('kaufmaennisch', 'buchhaltung', 'Buchhaltung & Controlling', 'Accounting and Controlling'),
+  ('kaufmaennisch', 'marketing', 'Marketing & Kommunikation', 'Marketing and Communication'),
+  ('kaufmaennisch', 'personal', 'Personalwesen', 'Human Resources'),
+  ('gesundheit-soziales', 'pflege', 'Pflege', 'Nursing'),
+  ('gesundheit-soziales', 'sozialarbeit', 'Sozialarbeit', 'Social Work'),
+  ('tourismus-freizeit', 'service', 'Service & Gastronomie', 'Service and Hospitality'),
+  ('tourismus-freizeit', 'kueche', 'Küche', 'Kitchen'),
+  ('wissenschaft-bildung', 'forschung', 'Forschung', 'Research'),
+  ('wissenschaft-bildung', 'lehre', 'Lehre & Unterricht', 'Teaching');

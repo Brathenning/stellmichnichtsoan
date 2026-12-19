@@ -18,4 +18,20 @@ test_name: homepage_de_test
     Suchen
   </button>
 </form>
+<div>
+  <nav aria-label="Berufsfelder">
+    <ul class="link-list">
+      <li>
+        <a href="/at/branchen/testbranche-eins">
+          Testbranche Eins
+        </a>
+      </li>
+      <li>
+        <a href="/at/branchen/testbranche-zwei">
+          Testbranche Zwei
+        </a>
+      </li>
+    </ul>
+  </nav>
+</div>
 

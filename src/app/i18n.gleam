@@ -12,6 +12,7 @@ pub type Key {
   SearchButton
   CompanyInputAriaLabel
   CompanyInputPlaceholder
+  FieldNavAriaLabel
   HomeDescription
   Impressum
   PrivacyPolicy
@@ -37,6 +38,7 @@ fn de(key: Key) -> String {
     PrivacyPolicy -> "Datenschutz"
     CompanyDescription(name:) ->
       "Wie gut behandelt " <> name <> " Bewerber:innen?"
+    FieldNavAriaLabel -> "Berufsfelder"
   }
 }
 
@@ -52,6 +54,7 @@ fn en(key: Key) -> String {
     PrivacyPolicy -> "Privacy policy"
     CompanyDescription(name:) ->
       "How well does " <> name <> " treat applicants?"
+    FieldNavAriaLabel -> "Career fields"
   }
 }
 

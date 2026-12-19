@@ -18,4 +18,20 @@ test_name: homepage_en_test
     Search
   </button>
 </form>
+<div>
+  <nav aria-label="Career fields">
+    <ul class="link-list">
+      <li>
+        <a href="/en/at/branchen/testbranche-eins">
+          Testing field one
+        </a>
+      </li>
+      <li>
+        <a href="/en/at/branchen/testbranche-zwei">
+          Testing field two
+        </a>
+      </li>
+    </ul>
+  </nav>
+</div>
 

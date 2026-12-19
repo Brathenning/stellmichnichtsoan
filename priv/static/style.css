@@ -7,6 +7,10 @@ body {
   padding: 1rem;
 }
 
+.link-list {
+  list-style: none;
+}
+
 /* Header: home link left, language switch right. */
 header {
   display: flex;

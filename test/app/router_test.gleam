@@ -10,12 +10,7 @@ import gleam/string
 import pog
 import wisp/simulate
 
-fn get(path: String) {
-  let ctx = test_context.test_context(rel_path: "/", lang: i18n.De)
-  router.handle_request(simulate.request(http.Get, path), ctx)
-}
-
-fn get_db(path: String, db: pog.Connection) {
+fn get(path: String, db: pog.Connection) {
   let ctx =
     web.Context(
       ..test_context.test_context(rel_path: "/", lang: i18n.De),
@@ -25,42 +20,50 @@ fn get_db(path: String, db: pog.Connection) {
 }
 
 pub fn home_is_german_test() {
-  let response = get("/")
+  use db <- test_db.with_db
+  let response = get("/", db)
   assert response.status == 200
   assert string.contains(simulate.read_body(response), "lang=\"de\"")
 }
 
 pub fn home_is_english_under_en_test() {
-  let response = get("/en")
+  use db <- test_db.with_db
+  let response = get("/en", db)
   assert response.status == 200
   assert string.contains(simulate.read_body(response), "lang=\"en\"")
 }
 
 pub fn trailing_slash_is_the_same_page_test() {
-  assert get("/en/").status == 200
+  use db <- test_db.with_db
+  assert get("/en/", db).status == 200
 }
 
 pub fn unknown_path_is_404_test() {
-  assert get("/gibts-nicht").status == 404
-  assert get("/en/gibts-nicht").status == 404
+  use db <- test_db.with_db
+  assert get("/gibts-nicht", db).status == 404
+  assert get("/en/gibts-nicht", db).status == 404
 }
 
 /// "en" is only a language prefix at the start of the path.
 pub fn en_elsewhere_is_not_a_prefix_test() {
-  assert get("/gibts-nicht/en").status == 404
+  use db <- test_db.with_db
+  assert get("/gibts-nicht/en", db).status == 404
 }
 
 pub fn static_files_are_served_test() {
-  let response = get("/static/style.css")
+  use db <- test_db.with_db
+  let response = get("/static/style.css", db)
   assert response.status == 200
 }
 
 pub fn slug_de_test() {
-  assert get("/impressum").status == 200
+  use db <- test_db.with_db
+  assert get("/impressum", db).status == 200
 }
 
 pub fn slug_en_test() {
-  assert get("/en/datenschutz").status == 200
+  use db <- test_db.with_db
+  assert get("/en/datenschutz", db).status == 200
 }
 
 // --- Company page (needs the test database, see test_db.gleam) ---
@@ -68,7 +71,7 @@ pub fn approved_company_test() {
   let company_name = "Test Bestätigt GmbH"
   use db <- test_db.with_db
   insert_company(db, "test-bestaetigt-gmbh", company_name, True)
-  let response = get_db("/unternehmen/test-bestaetigt-gmbh", db)
+  let response = get("/unternehmen/test-bestaetigt-gmbh", db)
   assert response.status == 200
   assert string.contains(simulate.read_body(response), company_name)
 }
@@ -76,12 +79,12 @@ pub fn approved_company_test() {
 pub fn unapproved_company_test() {
   use db <- test_db.with_db
   insert_company(db, "test-unbestaetigt-gmbh", "Test Unbestätigt GmbH", False)
-  assert get_db("/unternehmen/test-unbestaetigt-gmbh", db).status == 404
+  assert get("/unternehmen/test-unbestaetigt-gmbh", db).status == 404
 }
 
 pub fn unknown_slug_company_test() {
   use db <- test_db.with_db
-  assert get_db("/unternehmen/gibts-nicht", db).status == 404
+  assert get("/unternehmen/gibts-nicht", db).status == 404
 }
 
 fn insert_company(

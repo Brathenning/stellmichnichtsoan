@@ -1,0 +1,1 @@
+select slug, name_de, name_en from fields

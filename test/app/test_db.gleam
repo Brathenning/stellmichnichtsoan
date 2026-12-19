@@ -2,6 +2,7 @@
 //// (`just test` does that automatically).
 
 import envoy
+import gleam/erlang/atom
 import gleam/erlang/process
 import gleam/result
 import pog
@@ -24,6 +25,8 @@ pub fn with_db(body: fn(pog.Connection) -> Nil) -> Nil {
       Error("roll back")
     })
 
+  // Stop the pool with reason `shutdown`: OTP's orderly stop, which (unlike
+  // `kill`) logs no crash reports.
   process.unlink(pool.pid)
-  process.kill(pool.pid)
+  process.send_abnormal_exit(pool.pid, atom.create("shutdown"))
 }

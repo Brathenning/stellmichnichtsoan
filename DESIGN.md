@@ -38,8 +38,8 @@
 | Salary transparency | enum | basic | How openly the company handled salary — one scale for all countries, see §2.1.2. Low identification risk, high pressure value |
 | Written review | text | basic | Max. 5000 characters |
 | Speed / decorum / transparency | 1–5 each | details | |
-| Field | reference | details | Fixed, short list (e.g. Software Engineering) |
-| Role | reference | details | Fixed list per field (e.g. Backend, Frontend, Data, DevOps) — replaces free-text job title |
+| Field | reference (DB) | details | Short, deliberately chosen list, oriented on **education / profession** (e.g. Software Engineering), not on hiring procedures: how a process works depends as much on the kind of organisation as on the field. No per-field rules in code, so fields are data with `name_de`/`name_en`; new ones are added by migration only. The list follows the **AMS Berufsbereiche** (Austrian employment service), which users in AT already know; slugs are short umbrella terms (`kaufmaennisch`), the full names list the subfields |
+| Role | reference (DB) | details | List per field (e.g. Backend, Frontend, Data, DevOps), grows over time; stored with `name_de`/`name_en` — replaces free-text job title |
 | Experience level | enum | details | See §2.1.1 |
 | Process parts | booleans | details | Take-home (+ hours, paid?), assessment center, trial day, personality test, references before offer |
 | Salary band | min/max | details | Stored as the band's bounds (annual, country currency); bands defined per country — see §2.1.1, §2.4 |
@@ -490,7 +490,7 @@ Most users are German speakers, but there are international positions and compan
 - No umlauts in URLs (`fuer`, `so-funktionierts`) — encoded umlauts look broken when shared.
 - No automatic language redirects; optional banner "This page is available in English" based on `Accept-Language`. The language switch keeps the current path.
 - `Context` carries `lang`; UI strings via `i18n.t(lang, key)`; a Gleam module per language with a `case` over keys (compiler catches missing translations if keys are a custom type).
-- **Enum labels** (outcome stages, buckets, fields, roles) translated in `i18n`; stored values stay language-neutral.
+- **Enum labels** (outcome stages, buckets) translated in `i18n`; stored values stay language-neutral. **Fields and roles** are data, not code: their names are stored in the DB (`name_de`, `name_en`).
 - **Content pages** in both languages; for Impressum/privacy the **German version is authoritative**, English marked as translation.
 - **Review text** is not translated; store `body_lang` (default: UI language, changeable) and label reviews with their language. Optional filter "only reviews in my language".
 - **Emails** (login codes) sent in the language of the page the request came from — no stored preference needed.
@@ -525,18 +525,22 @@ create table company_ats_senders (       -- hand-curated: which ATS sender belon
   primary key (ats_domain, sender_pattern)
 );
 
+-- Fields: short, deliberate list, added by migration only (no admin UI).
+-- The slug is also the URL segment (/at/branchen/{slug}), so it never changes.
 create table fields (
-  id serial primary key,
-  slug text unique not null,
-  name text not null
+  slug text primary key,
+  name_de text not null,
+  name_en text not null
 );
 
+-- Roles grow over time; names stored per language.
 create table roles (
-  id serial primary key,
-  field_id int not null references fields(id),
+  id int generated always as identity primary key,
+  field text not null references fields(slug),
   slug text not null,
-  name text not null,
-  unique (field_id, slug)
+  name_de text not null,
+  name_en text not null,
+  unique (field, slug)
 );
 
 create table accounts (
@@ -577,7 +581,7 @@ create table reviews (
   feedback_after_rejection boolean,            -- only for rejection outcomes
   -- Optional, details page (NULL = prefer not to say)
   score_speed smallint, score_decorum smallint, score_transparency smallint,
-  field_id int references fields(id),
+  field text references fields(slug),
   role_id int references roles(id),
   experience experience_level,
   had_take_home boolean, take_home_hours smallint, take_home_paid boolean,
@@ -884,7 +888,8 @@ Development currently happens on Windows: external commands (`python3`/`py`, `ag
 ## 15. Open questions
 
 - Exact proof retention period (12 vs 24 months) — confirm with lawyer.
-- Fixed list of fields and roles per field (own list vs. ESCO/ISCO top level).
+- Roles per field (own list vs. ESCO/ISCO); fields are decided, see below.
+- Organisation type (university, NGO, start-up, corporation, gastronomy, …) as a company attribute: hiring processes may differ more by organisation type than by field. Would be a filter/breakdown dimension, not a per-field rule.
 - Final salary band boundaries for AT (10k steps proposed); input as monthly × 14 or annual.
 - Whether to switch to half-years if mid-year process changes should be visible.
 - Length of the recency window for headline scores (2 vs 3 years).
