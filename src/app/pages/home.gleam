@@ -4,6 +4,7 @@ import app/country_config
 import app/db
 import app/i18n.{type Lang}
 import app/layout
+import app/respond
 import app/sql
 import app/web
 import gleam/list
@@ -146,15 +147,11 @@ fn area_name(field: sql.ListFieldsRow, lang: i18n.Lang) -> String {
 pub fn handle(ctx: web.Context) -> wisp.Response {
   case sql.list_fields(ctx.db) {
     Ok(pog.Returned(_rows_count, fields)) ->
-      wisp.html_response(
-        layout.page(
-          title: i18n.t(ctx.lang, i18n.Tagline),
-          body: view(ctx.lang, fields),
-          description: i18n.t(ctx.lang, i18n.HomeDescription),
-          ctx: ctx,
-        )
-          |> element.to_document_string,
-        200,
+      respond.page(
+        title: i18n.t(ctx.lang, i18n.Tagline),
+        body: view(ctx.lang, fields),
+        description: i18n.t(ctx.lang, i18n.HomeDescription),
+        ctx:,
       )
     Error(e) -> {
       wisp.log_error(db.describe_error(e))

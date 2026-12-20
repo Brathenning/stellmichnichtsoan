@@ -1,5 +1,6 @@
 import app/i18n
 import app/pages/company
+import app/pages/company_search
 import app/pages/content
 import app/pages/home
 import app/web
@@ -16,13 +17,14 @@ pub fn handle_request(req: wisp.Request, ctx: web.Context) -> wisp.Response {
 }
 
 fn handle_localized(
-  _req: wisp.Request,
+  req: wisp.Request,
   ctx: web.Context,
   segments: List(String),
 ) -> wisp.Response {
   let ctx = web.Context(..ctx, rel_path: "/" <> string.join(segments, "/"))
   case segments {
     [] -> home.handle(ctx)
+    ["suche"] -> company_search.handle(ctx, req)
     ["unternehmen", slug] -> company.handle(ctx, slug)
     [slug] -> content.handle(ctx, slug)
     _ -> wisp.not_found()

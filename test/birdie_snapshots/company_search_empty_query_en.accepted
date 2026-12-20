@@ -1,0 +1,20 @@
+---
+version: 2.0.3
+title: company search empty query en
+file: ./test/app/pages/company_search_test.gleam
+test_name: company_search_empty_query_en_test
+---
+<h1>
+  Search companies
+</h1>
+<form action="/en/suche" method="get" role="search">
+  <input aria-describedby="search-hint" aria-invalid="true" aria-label="Search for companies" name="q" placeholder="Search for companies" type="search">
+  <button>
+    Search
+  </button>
+</form>
+<small id="search-hint">
+  Please enter a search term.
+</small>
+
+

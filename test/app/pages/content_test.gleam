@@ -1,5 +1,5 @@
 import app/i18n
-import app/pages/content
+import app/layout
 import app/test_context
 import birdie
 import gleam/dict
@@ -8,7 +8,12 @@ import lustre/element
 pub fn impressum_de_test() {
   let ctx = test_context.test_context(lang: i18n.De, rel_path: "/impressum")
   let assert Ok(page) = dict.get(ctx.pages, #(ctx.lang, "impressum"))
-  content.view(page, ctx)
+  layout.page(
+    title: page.title,
+    description: page.description,
+    body: page.body,
+    ctx:,
+  )
   |> element.to_readable_string
   |> birdie.snap(title: "impressum de")
 }

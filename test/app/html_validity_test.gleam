@@ -42,6 +42,12 @@ pub fn html_validity_test() -> Nil {
   let path_list = [
     "/en/unternehmen/" <> company_slug,
     "/unternehmen/" <> company_slug,
+    // Every state of the search page: none, results, no hits, empty, too long.
+    "/suche",
+    "/suche?q=firma",
+    "/en/suche?q=gibtsnicht",
+    "/suche?q=",
+    "/suche?q=" <> string.repeat("a", 101),
     ..path_list
   ]
   list.each(path_list, fn(path) { write_body(get_body(path, ctx), path) })
@@ -59,8 +65,13 @@ fn write_body(body: String, path: String) -> Nil {
     False -> path
   }
   let file_name =
-    string.replace(in: file_name, each: "/", with: "_")
+    file_name
+    |> string.replace(each: "/", with: "_")
+    |> string.replace(each: "?", with: "_")
+    |> string.replace(each: "=", with: "-")
     |> string.drop_start(1)
+    // Long queries (the too-long search) would make very long file names.
+    |> string.slice(at_index: 0, length: 40)
   let assert Ok(_) =
     simplifile.write(
       to: filepath.join(output_directory, file_name <> ".html"),

@@ -87,6 +87,54 @@ pub fn unknown_slug_company_test() {
   assert get("/unternehmen/gibts-nicht", db).status == 404
 }
 
+/// The result link, not just the name: the page echoes the query back into
+/// the search field, so the name alone would also match with zero hits.
+const musterbank_link = "href=\"/unternehmen/musterbank\""
+
+pub fn company_search_exact_test() {
+  use db <- test_db.with_db
+  insert_company(db, "musterbank", "Österreichische Musterbank AG", True)
+  let response = get("/suche?q=musterbank", db)
+  assert response.status == 200
+  assert string.contains(simulate.read_body(response), musterbank_link)
+}
+
+pub fn company_search_umlaut_test() {
+  use db <- test_db.with_db
+  insert_company(db, "musterbank", "Österreichische Musterbank AG", True)
+  let response = get("/suche?q=osterreich", db)
+  assert response.status == 200
+  assert string.contains(simulate.read_body(response), musterbank_link)
+}
+
+pub fn company_search_typo_test() {
+  use db <- test_db.with_db
+  insert_company(db, "musterbank", "Österreichische Musterbank AG", True)
+  let response = get("/suche?q=Musterbnak", db)
+  assert response.status == 200
+  assert string.contains(simulate.read_body(response), musterbank_link)
+}
+
+pub fn company_search_unapproved_test() {
+  use db <- test_db.with_db
+  insert_company(db, "musterbank", "Österreichische Musterbank AG", False)
+  let response = get("/suche?q=Musterbnak", db)
+  assert response.status == 200
+  assert !string.contains(simulate.read_body(response), musterbank_link)
+}
+
+pub fn company_search_too_long_test() {
+  use db <- test_db.with_db
+  let search = string.repeat("a", 101)
+  insert_company(db, "musterbank", "Österreichische Musterbank AG", True)
+  let response = get("/suche?q=" <> search, db)
+  assert response.status == 200
+  assert string.contains(
+    simulate.read_body(response),
+    "Der Suchbegriff ist zu lang",
+  )
+}
+
 pub fn insert_company(
   db_connection db: pog.Connection,
   slug slug: String,

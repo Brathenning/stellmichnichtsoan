@@ -1,6 +1,8 @@
 //// UI languages and translations (DESIGN.md §6.9).
 //// Pure module: only gleam_stdlib imports allowed (DESIGN.md §5.1).
 
+import gleam/int
+
 /// German is the default (no URL prefix); English lives under /en/.
 pub type Lang {
   De
@@ -17,6 +19,14 @@ pub type Key {
   Impressum
   PrivacyPolicy
   CompanyDescription(name: String)
+  SearchTitle
+  SearchResultTitle(query: String)
+  SearchDesc
+  SearchResultDesc(query: String)
+  SearchResultHeader(count: Int, query: String)
+  NoCompaniesFound
+  SearchWarningEmptyQuery
+  SearchWarningTooLong
 }
 
 pub fn t(lang: Lang, key: Key) -> String {
@@ -39,6 +49,20 @@ fn de(key: Key) -> String {
     CompanyDescription(name:) ->
       "Wie gut behandelt " <> name <> " Bewerber:innen?"
     FieldHeader -> "Berufsfelder"
+    SearchTitle -> "Unternehmen suchen"
+    SearchResultTitle(query:) -> "Suche: " <> query
+    SearchDesc ->
+      "Suche nach Firmen, um herauszufinden, wie gut sie Bewerber:innen behandeln."
+    SearchResultDesc(query:) ->
+      "Finde heraus, wie gut Firmen \""
+      <> query
+      <> "\" Bewerber:innen behandeln."
+    // "Treffer" is the same in singular and plural.
+    SearchResultHeader(count:, query:) ->
+      int.to_string(count) <> " Treffer für „" <> query <> "“"
+    NoCompaniesFound -> "Keine passenden Unternehmen gefunden."
+    SearchWarningEmptyQuery -> "Bitte gib einen Suchbegriff ein."
+    SearchWarningTooLong -> "Der Suchbegriff ist zu lang. Bitte kürze ihn."
   }
 }
 
@@ -55,6 +79,18 @@ fn en(key: Key) -> String {
     CompanyDescription(name:) ->
       "How well does " <> name <> " treat applicants?"
     FieldHeader -> "Career fields"
+    SearchTitle -> "Search companies"
+    SearchResultTitle(query:) -> "Search: " <> query
+    SearchDesc ->
+      "Search for companies, to find out how well they treat applicants."
+    SearchResultDesc(query:) ->
+      "Find out how well companies \"" <> query <> "\" treat applicants."
+    SearchResultHeader(count: 1, query:) -> "1 result for “" <> query <> "”"
+    SearchResultHeader(count:, query:) ->
+      int.to_string(count) <> " results for “" <> query <> "”"
+    NoCompaniesFound -> "No matching companies found."
+    SearchWarningEmptyQuery -> "Please enter a search term."
+    SearchWarningTooLong -> "The search term is too long. Please shorten it."
   }
 }
 

@@ -1,0 +1,34 @@
+---
+version: 2.0.3
+title: company search results de
+file: ./test/app/pages/company_search_test.gleam
+test_name: company_search_results_de_test
+---
+<h1>
+  Suche: bank
+</h1>
+<form action="/suche" method="get" role="search">
+  <input aria-label="Unternehmen suchen" name="q" placeholder="Unternehmen suchen" type="search" value="bank">
+  <button>
+    Suchen
+  </button>
+</form>
+
+<section aria-labelledby="results-header">
+  <h2 id="results-header">
+    2 Treffer für „bank“
+  </h2>
+  <ol class="link-list" role="list">
+    <li>
+      <a href="/unternehmen/oesterreichische-musterbank-ag">
+        Österreichische Musterbank AG
+      </a>
+    </li>
+    <li>
+      <a href="/unternehmen/beispiel-bank">
+        Beispiel Bank
+      </a>
+    </li>
+  </ol>
+</section>
+
