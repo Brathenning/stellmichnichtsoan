@@ -20,7 +20,7 @@ import wisp/simulate
 /// Relative to the project root, where `gleam test` runs.
 const output_directory: String = "build/html_check"
 
-const manual_path_list: List(String) = ["/", "/en/"]
+const home_path_list: List(String) = ["/", "/en/"]
 
 pub fn html_validity_test() -> Nil {
   let _ = simplifile.delete(output_directory)
@@ -32,11 +32,9 @@ pub fn html_validity_test() -> Nil {
       db: db,
     )
   let path_list =
-    list.append(
-      dict.keys(ctx.pages)
-        |> list.map(fn(key) { i18n.path(key.0, "/" <> key.1) }),
-      manual_path_list,
-    )
+    dict.keys(ctx.pages)
+    |> list.map(fn(key) { i18n.path(key.0, "/" <> key.1) })
+    |> list.append(home_path_list)
   let company_slug = "test-firma"
   router_test.insert_company(db, company_slug, "Test Firma", True)
   let path_list = [
@@ -60,7 +58,7 @@ fn get_body(path: String, ctx: web.Context) -> String {
 }
 
 fn write_body(body: String, path: String) -> Nil {
-  let file_name = case list.contains(manual_path_list, path) {
+  let file_name = case list.contains(home_path_list, path) {
     True -> path <> "homepage"
     False -> path
   }
