@@ -1,0 +1,24 @@
+---
+version: 2.0.3
+title: login form invalid de
+file: ./test/app/pages/login_test.gleam
+test_name: login_invalid_de_test
+---
+<h1>
+  Anmelden
+</h1>
+<form action="/anmelden" method="post">
+  <label for="email">
+    E-Mail-Adresse
+  </label>
+  <fieldset>
+    <input aria-describedby="email-hint" aria-invalid="true" autocomplete="email" id="email" name="email" novalidate required type="email" value="invalid_mail.test">
+    <button>
+      Code senden
+    </button>
+  </fieldset>
+  <small id="email-hint">
+    Bitte gib eine gültige E-Mail-Adresse ein.
+  </small>
+</form>
+

@@ -27,6 +27,14 @@ pub type Key {
   NoCompaniesFound
   SearchWarningEmptyQuery
   SearchWarningTooLong
+  LoginEmailSubject
+  LoginEmailBody(code: String)
+  LoginHeader
+  LoginTitle
+  LoginDescription
+  EmailButton
+  EmailWarning
+  EmailInputLabel
 }
 
 pub fn t(lang: Lang, key: Key) -> String {
@@ -63,6 +71,21 @@ fn de(key: Key) -> String {
     NoCompaniesFound -> "Keine passenden Unternehmen gefunden."
     SearchWarningEmptyQuery -> "Bitte gib einen Suchbegriff ein."
     SearchWarningTooLong -> "Der Suchbegriff ist zu lang. Bitte kürze ihn."
+    LoginEmailSubject -> "Dein Anmeldecode für Stell mich nicht so an!"
+    LoginEmailBody(code:) ->
+      "Hallo,\n\n"
+      <> "dein Anmeldecode lautet: "
+      <> code
+      <> "\n\nDer Code ist 10 Minuten gültig. "
+      <> "Falls du keinen Code angefordert hast, kannst du diese E-Mail ignorieren."
+      <> "\n\nViele Grüße\nStell mich nicht so an!"
+    LoginHeader -> "Anmelden"
+    LoginTitle -> "Anmelden"
+    LoginDescription ->
+      "Melde dich mit deiner E-Mail-Adresse an, um Bewerbungsprozesse zu bewerten."
+    EmailButton -> "Code senden"
+    EmailWarning -> "Bitte gib eine gültige E-Mail-Adresse ein."
+    EmailInputLabel -> "E-Mail-Adresse"
   }
 }
 
@@ -91,6 +114,21 @@ fn en(key: Key) -> String {
     NoCompaniesFound -> "No matching companies found."
     SearchWarningEmptyQuery -> "Please enter a search term."
     SearchWarningTooLong -> "The search term is too long. Please shorten it."
+    LoginEmailSubject -> "Your login code for Stell mich nicht so an!"
+    LoginEmailBody(code:) ->
+      "Hello,\n\n"
+      <> "your login code is: "
+      <> code
+      <> "\n\nThe code is valid for 10 minutes. "
+      <> "If you didn't request a code, you can ignore this email."
+      <> "\n\nBest regards\nStell mich nicht so an!"
+    LoginHeader -> "Log in"
+    LoginTitle -> "Log in"
+    LoginDescription ->
+      "Log in with your email address to review application processes."
+    EmailButton -> "Send code"
+    EmailWarning -> "Please enter a valid email address."
+    EmailInputLabel -> "Email address"
   }
 }
 

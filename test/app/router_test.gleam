@@ -1,10 +1,12 @@
 //// Route tests: fake requests go straight to the router, no server needed.
 
+import app/email
 import app/i18n
 import app/router
 import app/test_context
 import app/test_db
 import app/web
+import gleam/erlang/process
 import gleam/http
 import gleam/string
 import pog
@@ -13,10 +15,35 @@ import wisp/simulate
 fn get(path: String, db: pog.Connection) {
   let ctx =
     web.Context(
-      ..test_context.test_context(rel_path: "/", lang: i18n.De),
+      ..test_context.test_context(
+        rel_path: "/",
+        lang: i18n.De,
+        subject: process.new_subject(),
+      ),
       db: db,
     )
   router.handle_request(simulate.request(http.Get, path), ctx)
+}
+
+fn post_with_subject(
+  path: String,
+  db: pog.Connection,
+  subject: process.Subject(email.Email),
+  adress: String,
+) {
+  let ctx =
+    web.Context(
+      ..test_context.test_context(
+        rel_path: "/",
+        lang: i18n.De,
+        subject: subject,
+      ),
+      db: db,
+    )
+  router.handle_request(
+    simulate.form_body(simulate.request(http.Post, path), [#("email", adress)]),
+    ctx,
+  )
 }
 
 pub fn home_is_german_test() {
@@ -133,6 +160,41 @@ pub fn company_search_too_long_test() {
     simulate.read_body(response),
     "Der Suchbegriff ist zu lang",
   )
+}
+
+pub fn get_email_and_redirect_test() {
+  let adress = "test@examlpe.test"
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adress)
+  assert response.status == 303
+  assert string.contains(simulate.read_body(response), "/anmelden/code")
+  let assert Ok(email) = process.receive(subject, 100)
+  assert adress == email.to
+}
+
+pub fn email_no_at_test() {
+  let adressnoat = "testexamlpe.test"
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adressnoat)
+  assert response.status == 422
+  assert string.contains(simulate.read_body(response), adressnoat)
+}
+
+pub fn email_too_long_test() {
+  let adresstoolong = string.repeat("test", 200) <> "@examlpe.test"
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adresstoolong)
+  assert response.status == 422
+  assert string.contains(simulate.read_body(response), adresstoolong)
+}
+
+pub fn email_form_get_test() {
+  use db <- test_db.with_db
+  let response = get("/anmelden", db)
+  assert response.status == 200
 }
 
 pub fn insert_company(

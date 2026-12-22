@@ -11,6 +11,7 @@ import app/test_db
 import app/web
 import filepath
 import gleam/dict
+import gleam/erlang/process
 import gleam/http
 import gleam/list
 import gleam/string
@@ -28,7 +29,11 @@ pub fn html_validity_test() -> Nil {
   use db <- test_db.with_db
   let ctx =
     web.Context(
-      ..test_context.test_context(rel_path: "/", lang: i18n.De),
+      ..test_context.test_context(
+        rel_path: "/",
+        lang: i18n.De,
+        subject: process.new_subject(),
+      ),
       db: db,
     )
   let path_list =

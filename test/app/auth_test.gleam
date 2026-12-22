@@ -1,5 +1,4 @@
 import app/auth
-import gleam/crypto
 import gleam/string
 
 const hmac_test_key = <<123, 39, 64, 231>>
