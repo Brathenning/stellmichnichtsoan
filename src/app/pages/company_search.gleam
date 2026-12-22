@@ -73,6 +73,7 @@ fn description(search: Search, lang: i18n.Lang) -> String {
   }
 }
 
+@internal
 pub fn view(search: Search, lang: i18n.Lang) -> Element(msg) {
   element.fragment([
     html.h1([], [html.text(title(search, lang))]),

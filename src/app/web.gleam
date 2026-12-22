@@ -2,6 +2,7 @@
 //// (DESIGN.md §5.3).
 
 import app/content
+import app/email
 import app/i18n.{type Lang}
 import gleam/dict
 import gleam/uri
@@ -19,6 +20,8 @@ pub type Context {
     public_url: uri.Uri,
     db: pog.Connection,
     pages: dict.Dict(#(Lang, String), content.Page),
+    email_hmac_key: BitArray,
+    send_email: fn(email.Email) -> Result(Nil, Nil),
   )
 }
 

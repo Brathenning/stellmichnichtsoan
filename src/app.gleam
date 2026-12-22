@@ -1,8 +1,10 @@
 import app/content
+import app/email
 import app/i18n
 import app/router
 import app/web.{Context}
 import envoy
+import gleam/bit_array
 import gleam/erlang/process
 import gleam/option
 import gleam/otp/static_supervisor as supervisor
@@ -26,8 +28,12 @@ pub fn main() {
   let assert Ok(public_url) = url_needs_scheme_host(uri.parse(url_string))
     as "PUBLIC_URL not parsed, might be lacking scheme or host"
 
-  // TODO: load from the environment, so sessions survive restarts (step 4).
-  let secret_key_base = wisp.random_string(64)
+  let assert Ok(secret_key_base) = envoy.get("SECRET_KEY_BASE")
+
+  let assert Ok(email_hmac_string) = envoy.get("EMAIL_HMAC_KEY")
+    as "EMAIL_HMAC_KEY is not set (did you start with `just dev`?)"
+  let assert Ok(email_hmac_key) = bit_array.base16_decode(email_hmac_string)
+    as "EMAIL_HMAC_KEY not decodable, check .env"
 
   let assert Ok(priv_directory) = wisp.priv_directory("app")
   let assert Ok(pages) = content.load(priv_directory <> "/content")
@@ -41,6 +47,8 @@ pub fn main() {
       public_url: public_url,
       db: pog.named_connection(db_pool_name),
       pages: pages,
+      email_hmac_key: email_hmac_key,
+      send_email: email.log_email,
     )
   let handler = router.handle_request(_, ctx)
 

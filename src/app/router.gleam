@@ -3,6 +3,7 @@ import app/pages/company
 import app/pages/company_search
 import app/pages/content
 import app/pages/home
+import app/pages/login
 import app/web
 import gleam/string
 import wisp
@@ -24,6 +25,7 @@ fn handle_localized(
   let ctx = web.Context(..ctx, rel_path: "/" <> string.join(segments, "/"))
   case segments {
     [] -> home.handle(ctx)
+    ["anmelden"] -> login.handle(req, ctx)
     ["suche"] -> company_search.handle(ctx, req)
     ["unternehmen", slug] -> company.handle(ctx, slug)
     [slug] -> content.handle(ctx, slug)

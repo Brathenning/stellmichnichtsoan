@@ -10,6 +10,7 @@ import lustre/element/html
 import pog
 import wisp
 
+@internal
 pub fn view(_lang: Lang, company_name: String) -> Element(msg) {
   html.h1([], [html.text(company_name)])
 }

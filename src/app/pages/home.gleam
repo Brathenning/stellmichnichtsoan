@@ -17,6 +17,7 @@ import lustre/element/html
 import pog
 import wisp
 
+@internal
 pub fn view(lang: Lang, fields_areas: List(sql.ListFieldsRow)) -> Element(msg) {
   element.fragment([
     html.hgroup([], [

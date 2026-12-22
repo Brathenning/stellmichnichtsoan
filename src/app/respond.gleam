@@ -15,3 +15,17 @@ pub fn page(
     200,
   )
 }
+
+pub fn page_with_status(
+  body body: Element(msg),
+  ctx ctx: web.Context,
+  description description: String,
+  title title: String,
+  status status: Int,
+) -> wisp.Response {
+  wisp.html_response(
+    layout.page(title: title, body: body, description: description, ctx: ctx)
+      |> element.to_document_string,
+    status,
+  )
+}
