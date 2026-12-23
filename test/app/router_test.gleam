@@ -182,6 +182,33 @@ pub fn email_no_at_test() {
   assert string.contains(simulate.read_body(response), adressnoat)
 }
 
+pub fn email_just_at_test() {
+  let adressnoat = "@ "
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adressnoat)
+  assert response.status == 422
+  assert string.contains(simulate.read_body(response), adressnoat)
+}
+
+pub fn email_at_beginning_test() {
+  let adressnoat = " @example"
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adressnoat)
+  assert response.status == 422
+  assert string.contains(simulate.read_body(response), adressnoat)
+}
+
+pub fn email_at_end_test() {
+  let adressnoat = "example@"
+  use db <- test_db.with_db
+  let subject = process.new_subject()
+  let response = post_with_subject("/anmelden", db, subject, adressnoat)
+  assert response.status == 422
+  assert string.contains(simulate.read_body(response), adressnoat)
+}
+
 pub fn email_too_long_test() {
   let adresstoolong = string.repeat("test", 200) <> "@examlpe.test"
   use db <- test_db.with_db

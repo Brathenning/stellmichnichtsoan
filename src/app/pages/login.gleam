@@ -62,9 +62,12 @@ fn handle_post(req: wisp.Request, ctx: web.Context) -> wisp.Response {
   let state = case list.key_find(form.values, "email") {
     Error(_) -> Missing
     Ok(email) -> {
-      case string.contains(email, "@") && string.length(email) < 255 {
-        True -> Valid(email)
-        False -> Invalid(email)
+      case
+        string.split(auth.normalize_email(email), "@"),
+        string.length(email) < 255
+      {
+        [a, b], True if a != "" && b != "" -> Valid(email)
+        _, _ -> Invalid(email)
       }
     }
   }
