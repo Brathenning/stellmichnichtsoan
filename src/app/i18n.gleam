@@ -92,9 +92,9 @@ fn de(key: Key) -> String {
     EmailInputLabel -> "E-Mail-Adresse"
     LoginCodeExpired ->
       "Code abgelaufen oder in einem anderen Browser eingegeben."
-    CodeButton -> todo
-    CodeHeader -> todo
-    CodeWarning -> todo
+    CodeButton -> "Verifizieren"
+    CodeHeader -> "Gib den Einmal-Code ein."
+    CodeWarning -> "Der Code muss aus sechs Ziffern bestehen."
   }
 }
 
@@ -140,9 +140,9 @@ fn en(key: Key) -> String {
     EmailInputLabel -> "Email address"
     LoginCodeExpired ->
       "Code expired or has been entered in a different browser."
-    CodeButton -> todo
-    CodeHeader -> todo
-    CodeWarning -> todo
+    CodeButton -> "Verify"
+    CodeHeader -> "Enter One Time Code"
+    CodeWarning -> "Code must be six Digits."
   }
 }
 

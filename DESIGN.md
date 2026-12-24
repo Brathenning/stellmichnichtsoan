@@ -279,16 +279,17 @@ Admin laptop ──ssh -L 8001:localhost:8001──> admin listener
 │     │                          salary transparency scale, validation
 │     ├─ country_config.gleam    PURE: per-country currency, salary input/bands, options (§2.4)
 │     ├─ i18n.gleam              Lang type, t(lang, key), enum labels (pure parts)
-│     ├─ router.gleam            public routes
+│     ├─ paths.gleam             PURE: Route type, parse (URL → Route) and to_path (Route → URL)
+│     ├─ router.gleam            public routes (matches on paths.Route)
 │     ├─ admin_router.gleam      admin routes (admin listener only)
 │     ├─ web.gleam               Context + middleware
 │     ├─ layout.gleam            page shell (head, header, footer)
 │     ├─ pages/                  one module per page TYPE (handler + views):
-│     │                          home, search, company, field, review_form,
-│     │                          account, content, report, sitemap, admin/…
-│     ├─ auth.gleam              OTP + sessions
+│     │                          home, search, company, field, login, login_code,
+│     │                          account, review_form, content, report, sitemap, admin/…
+│     ├─ auth.gleam              OTP + sessions (email HMAC, codes, cookie names, tokens)
 │     ├─ proof.gleam             upload → DKIM → encrypt
-│     ├─ email.gleam             single send() abstraction
+│     ├─ email.gleam             Email type + senders (dev: log; prod: provider), see §8.4
 │     ├─ jobs.gleam              periodic job actor
 │     └─ sql/                    *.sql → squirrel generates sql.gleam
 ├─ priv/
@@ -317,7 +318,8 @@ German is the default language **without prefix**; English lives under `/en/` wi
 /unternehmen/{slug}                     company page (all countries, per-country breakdown)
 /{country}/branchen/{field}             field ranking per country, e.g. /at/branchen/finanzen
 /{country}/berufe/{role}                role page per country (aggregates only), e.g. /at/berufe/lkw-fahrer
-/anmelden                               login
+/anmelden                               login: email form (?abgelaufen = "code expired" hint)
+/anmelden/code                          login: code form (?code=123456 only prefills the field)
 /bewertung/…                            review form steps
 /konto                                  account view
 /melden                                 report content (DSA)
@@ -325,38 +327,27 @@ German is the default language **without prefix**; English lives under `/en/` wi
 /en/…                                   same paths, English UI
 ```
 
+All public URLs are modelled as one type in `paths.gleam`, the single place that knows URL strings:
+
 ```gleam
-pub fn handle(req: Request, ctx: Context) -> Response {
-  use req <- web.middleware(req, ctx)
-  case wisp.path_segments(req) {
-    ["sitemap.xml"] -> sitemap.handle(req, ctx)
-    ["robots.txt"] -> robots.handle(req)
-    ["en", ..rest] -> localized(req, Context(..ctx, lang: En), rest)
-    rest -> localized(req, Context(..ctx, lang: De), rest)
-  }
+pub type Route {
+  Home
+  Login(expired: Bool)
+  LoginCode(code: Option(String))
+  CompanySearch(query: Option(String))   // None = no ?q, Some("") = empty ?q
+  Company(slug: String)
+  Field(country: Country, slug: String)  // country parsed here: unknown country = 404
+  Account
+  Content(slug: String)
 }
 
-fn localized(req, ctx, segments) {
-  case segments, req.method {
-    [], Get -> home.handle(req, ctx)
-    ["suche"], Get -> search.handle(req, ctx)
-    ["unternehmen", slug], Get -> company.handle(req, ctx, slug)
-    [country, "branchen", field], Get ->
-      case country_config.parse(country) {
-        Ok(country) -> field.handle(req, ctx, country, field)
-        Error(_) -> not_found.handle(req, ctx)
-      }
-    ["anmelden"], Get -> auth.login_page(req, ctx)
-    ["anmelden"], Post -> auth.request_code(req, ctx)
-    ["anmelden", "code"], Post -> auth.verify_code(req, ctx)
-    ["konto", ..rest], _ -> account.handle(req, ctx, rest)
-    ["bewertung", ..rest], _ -> review_form.handle(req, ctx, rest)
-    ["melden"], _ -> report.handle(req, ctx)
-    [page], Get -> content.handle(req, ctx, page)   // impressum, datenschutz, …
-    _, _ -> not_found.handle(req, ctx)
-  }
-}
+pub fn parse(segments: List(String), query: List(#(String, String))) -> Option(Route)
+pub fn to_path(route: Route, lang: Lang) -> String   // escapes query values
 ```
+
+- **Parse at the edge:** the router calls `paths.parse(wisp.path_segments(req), wisp.get_query(req))` once, stores the result in `Context.route` (`None` for 404 pages; the layout then omits alternate links) and dispatches on the variant and `req.method`. `paths` only checks the *shape* of the URL; validation (query length, code format) stays in the page.
+- **Building links and redirects** always goes through `paths.to_path`, or `web.to_url(ctx, route, lang)` for absolute URLs (canonical, `hreflang`). `paths` stays pure and takes `public_url` explicitly; `web` fills it in from the `Context`, which avoids an import cycle.
+- Later: a `paths.canonical(route)` that drops parameters which do not belong in the canonical URL (e.g. `?beruf=` on company pages, §6.4).
 
 The admin router is mounted only on the admin listener (§6.7); the public router contains no admin routes.
 
@@ -471,6 +462,10 @@ Goal: **as short as possible by default**; details are optional.
 ### 6.6 Accounts
 
 - `/anmelden` (email → code → session); account view at `/konto`.
+- Email step: on success (and also when the rate limit is hit, §8.1) a signed `login-email` cookie (base64 `email_hmac`, 10 min) is set and the browser is redirected (303) to `/anmelden/code`. Invalid input re-renders the form with status 422; missing field → 400.
+- Code step: without a valid `login-email` cookie, GET redirects to `/anmelden` and POST to `/anmelden?abgelaufen` (expired / other browser). The cookie also binds the code to the browser that requested it.
+- The email may link to `/anmelden/code?code=…`: **GET only prefills the field**, never logs in — mail link scanners open links automatically and must not consume attempts.
+- Forms use `novalidate`: validation messages come from the server in the page language (browser messages follow the browser's UI language); `type="email"`, `autocomplete="email"` / `autocomplete="one-time-code"` + `inputmode="numeric"` stay for keyboards and autofill.
 - Minimal account view: own reviews with status (pending / verified / published / rejected + admin comment / disputed), edit, delete, "add details". This replaces email notifications about review status.
 
 ### 6.7 Admin area
@@ -577,9 +572,16 @@ create table roles (
 
 create table accounts (
   id bigint generated always as identity primary key,
-  email_hmac bytea unique not null,
+  email_hmac bytea unique not null check (octet_length(email_hmac) = 32),
   created_at timestamptz not null default now()
 );
+
+create table sessions (               -- cookie holds a random 32-byte token; DB only its SHA-256
+  token_hash bytea primary key check (octet_length(token_hash) = 32),
+  account_id bigint not null references accounts(id) on delete cascade,
+  expires_at timestamptz not null default now() + interval '30 days'
+);
+create index sessions_account_id on sessions (account_id);
 
 create type outcome_stage as enum (
   'ghosted','withdrew','rejected_no_interview','rejected_after_screening',
@@ -650,14 +652,14 @@ create table proof_fingerprints (     -- dedup; outlives proofs and reviews, no 
 );
 
 create table login_codes (
-  email_hmac bytea primary key,       -- one active code per address; a new request replaces it
+  email_hmac bytea primary key check (octet_length(email_hmac) = 32),  -- one active code per address; a new request replaces it
   code_hash bytea not null,
   expires_at timestamptz not null,
-  attempts smallint not null default 0
+  attempts smallint not null default 0 check (attempts >= 0)
 );
 
 create table login_requests (         -- rate limiting of code requests (§8.1)
-  email_hmac bytea not null,
+  email_hmac bytea not null check (octet_length(email_hmac) = 32),
   requested_at timestamptz not null default now()
 );
 create index login_requests_email on login_requests (email_hmac, requested_at);
@@ -745,7 +747,8 @@ order by applied_year desc, sort_key   -- never by created_at / publish time
 2. **Rate limit** code requests per `email_hmac` (e.g. max 3 per 15 min, 10 per day, via `login_requests`); otherwise re-requesting codes would bypass the attempt limit. Same neutral response whether or not the limit was hit or the account exists. Old `login_requests` rows are deleted by the job actor.
 3. 6-digit code from `crypto.strong_random_bytes`; store hash, 10 min expiry; replaces any previous code for that address.
 4. Send code via email provider (email exists only in memory for this request).
-5. Verify: constant-time compare, max 5 attempts per code → signed session cookie (`wisp.Signed`) with account id.
+5. Verify: attempt counted atomically (`update … attempts < 5 … returning code_hash`), constant-time compare; on success delete the code, upsert the account and delete the `login-email` cookie.
+6. **Session:** random 32-byte token in a signed `session-id` cookie (15 days); the `sessions` table stores only `sha256(token)` (a DB leak does not leak usable sessions; no HMAC key needed, the token has full entropy). Every session lookup checks `expires_at > now()` — cookie `max_age` is only a hint to the browser. Logout deletes the row by token hash; "log out everywhere" deletes by `account_id`.
 
 ### 8.2 Review submission & proof
 Form flow: see §6.5. Proof handling:
@@ -765,11 +768,12 @@ Plaintext proofs must never reach persistent disk: the upload temp directory is 
 - Publish: `scheduled` → `published` when `publish_after < now()`.
 - Ghost cutoff (if early-start reviews are supported).
 - Refresh materialized stats views after publishing.
-- Delete expired proofs, login codes, old `login_requests` rows and abandoned drafts (never `proof_fingerprints`).
+- Delete expired proofs, login codes, sessions, old `login_requests` rows and abandoned drafts (never `proof_fingerprints`).
 - Upgrade to `grind` only if durable queued jobs with retries become necessary.
 
 ### 8.4 Email
-- Single module: `email.send(Email(to, subject, text)) -> Result(Nil, SendError)`.
+- Single module: `Email(to, subject, body)`; the sender is a function in the `Context` (`send_email: fn(Email) -> Result(Nil, Nil)`), so handlers don't know which one runs. Callers map the error into their own error type (e.g. login's `EmailError`).
+  - Dev: `email.log_email` logs the email. Tests: a closure that sends it to a `process.Subject`, so tests can receive and inspect it.
 - **Production**: `zeptomail` package (request builder) + `gleam_httpc` over HTTPS (certificate-verified; nothing to strip).
   - Status (2026-12): `zeptomail` 2.x doesn't compile against current `gleam_stdlib` (uses removed `result.then`) → removed from dependencies for now. Revisit at roadmap step 4: updated package, an upstream PR, or a small own request builder (it's a single JSON POST).
 - **Development**: `gcourier.dev_server()` to capture and view emails locally.

@@ -3,6 +3,7 @@
 //// files with the Nu Html Checker (`just html-check`), which fails on any
 //// HTML error the browser would silently repair.
 
+import app/auth
 import app/i18n
 import app/router
 import app/router_test
@@ -10,6 +11,7 @@ import app/test_context
 import app/test_db
 import app/web
 import filepath
+import gleam/bit_array
 import gleam/dict
 import gleam/erlang/process
 import gleam/http
@@ -17,6 +19,7 @@ import gleam/list
 import gleam/option
 import gleam/string
 import simplifile
+import wisp
 import wisp/simulate
 
 /// Relative to the project root, where `gleam test` runs.
@@ -52,13 +55,25 @@ pub fn html_validity_test() -> Nil {
     "/en/suche?q=gibtsnicht",
     "/suche?q=",
     "/suche?q=" <> string.repeat("a", 101),
+    "/anmelden",
+    "/anmelden/code",
+    "/anmelden?abgelaufen",
+    "/anmelden/code?code=123456",
     ..path_list
   ]
   list.each(path_list, fn(path) { write_body(get_body(path, ctx), path) })
 }
 
 fn get_body(path: String, ctx: web.Context) -> String {
-  let response = router.handle_request(simulate.request(http.Get, path), ctx)
+  // As after the email step: the signed cookie the code page needs. Sent on
+  // every request, like a browser would; all other pages ignore it.
+  let login_cookie_value =
+    auth.email_hmac(ctx.email_hmac_key, "test@example.test")
+    |> bit_array.base64_url_encode(False)
+  let request =
+    simulate.request(http.Get, path)
+    |> simulate.cookie(auth.login_cookie, login_cookie_value, wisp.Signed)
+  let response = router.handle_request(request, ctx)
   assert response.status == 200 as { "No 200 at " <> path }
   simulate.read_body(response)
 }

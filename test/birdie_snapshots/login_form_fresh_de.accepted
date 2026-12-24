@@ -7,12 +7,12 @@ test_name: login_fresh_de_test
 <h1>
   Anmelden
 </h1>
-<form action="/anmelden" method="post">
+<form action="/anmelden" method="post" novalidate>
   <label for="email">
     E-Mail-Adresse
   </label>
   <fieldset>
-    <input autocomplete="email" id="email" name="email" novalidate required type="email">
+    <input autocomplete="email" id="email" name="email" required type="email">
     <button>
       Code senden
     </button>

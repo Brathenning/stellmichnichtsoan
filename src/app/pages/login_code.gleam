@@ -203,6 +203,7 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
       [
         attribute.action(paths.to_path(paths.Account, lang)),
         attribute.method("post"),
+        attribute.novalidate(True),
       ],
       [
         html.fieldset([], [
@@ -210,7 +211,6 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
             attribute.name("password"),
             attribute.id("password"),
             attribute.required(True),
-            attribute.novalidate(True),
             attribute.autocomplete("one-time-code"),
             attribute.inputmode("numeric"),
             attribute.type_("password"),

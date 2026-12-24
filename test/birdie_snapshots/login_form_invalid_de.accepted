@@ -7,12 +7,12 @@ test_name: login_invalid_de_test
 <h1>
   Anmelden
 </h1>
-<form action="/anmelden" method="post">
+<form action="/anmelden" method="post" novalidate>
   <label for="email">
     E-Mail-Adresse
   </label>
   <fieldset>
-    <input aria-describedby="email-hint" aria-invalid="true" autocomplete="email" id="email" name="email" novalidate required type="email" value="invalid_mail.test">
+    <input aria-describedby="email-hint" aria-invalid="true" autocomplete="email" id="email" name="email" required type="email" value="invalid_mail.test">
     <button>
       Code senden
     </button>

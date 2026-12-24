@@ -173,6 +173,7 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
       [
         attribute.action(paths.to_path(paths.Login(False), lang)),
         attribute.method("post"),
+        attribute.novalidate(True),
       ],
       [
         html.label([attribute.for("email")], [
@@ -183,7 +184,6 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
             attribute.name("email"),
             attribute.id("email"),
             attribute.required(True),
-            attribute.novalidate(True),
             attribute.autocomplete("email"),
             attribute.type_("email"),
             ..input_attribs
