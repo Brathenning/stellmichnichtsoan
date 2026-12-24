@@ -3,6 +3,7 @@ import app/web
 import lustre/element.{type Element}
 import wisp
 
+/// `layout.page`-Wrapper with `200` response
 pub fn page(
   body body: Element(msg),
   ctx ctx: web.Context,
@@ -16,6 +17,7 @@ pub fn page(
   )
 }
 
+/// `layout.page`-Wrapper with `status` response
 pub fn page_with_status(
   body body: Element(msg),
   ctx ctx: web.Context,

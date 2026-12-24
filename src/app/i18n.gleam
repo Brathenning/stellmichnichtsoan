@@ -41,6 +41,7 @@ pub type Key {
   CodeWarning
 }
 
+/// Returns translated `Key` as `String`
 pub fn t(lang: Lang, key: Key) -> String {
   case lang {
     De -> de(key)

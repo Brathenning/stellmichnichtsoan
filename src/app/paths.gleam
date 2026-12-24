@@ -15,6 +15,8 @@ pub type Route {
   Field(country: country_config.Country, slug: String)
 }
 
+/// Returns the relative path for a `Route` 
+/// with the language prefixed
 pub fn to_path(route: Route, lang: i18n.Lang) -> String {
   case route {
     Home -> i18n.path(lang, "/")
@@ -56,6 +58,8 @@ fn login_code_path(code: option.Option(String)) -> String {
   }
 }
 
+/// Parses a segmented path into `Some(Route)`, 
+/// `None` if parser fails
 pub fn parse(
   segments: List(String),
   query: List(#(String, String)),

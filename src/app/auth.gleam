@@ -1,3 +1,5 @@
+//// Authentification helpers using `gleam/crypto`
+
 import gleam/bit_array
 import gleam/crypto
 import gleam/int
@@ -35,6 +37,10 @@ pub fn code_from_int(n: Int) -> Result(String, Nil) {
 
 pub fn hash_code(key: BitArray, code: String) -> BitArray {
   crypto.hmac(bit_array.from_string(string.trim(code)), crypto.Sha256, key)
+}
+
+pub fn hash_token(token: BitArray) -> BitArray {
+  crypto.hash(crypto.Sha256, token)
 }
 
 pub fn code_matches(

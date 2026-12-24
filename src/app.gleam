@@ -49,6 +49,7 @@ pub fn main() {
       pages: pages,
       email_hmac_key: email_hmac_key,
       send_email: email.log_email,
+      session: option.None,
     )
   let handler = router.handle_request(_, ctx)
 

@@ -1,3 +1,8 @@
+//// The login page: 
+//// `Get`: an email-form
+//// `Post`: the email gets send with a code
+//// and the user gets redirected to login_code
+
 import app/auth
 import app/db
 import app/email

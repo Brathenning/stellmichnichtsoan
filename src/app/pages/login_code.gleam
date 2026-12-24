@@ -1,3 +1,8 @@
+//// The One Time Code Page:
+//// `Get`: A form for a six digit code
+//// `Post`: validate code, add session cookie
+//// redirect to account
+
 import app/auth
 import app/db
 import app/i18n
@@ -157,11 +162,12 @@ fn do_handle_code(
     sql.delete_login_code(ctx.db, encrypted_email) |> result.map_error(DBError),
   )
   let assert [row] = id.rows
-  let token_hash = crypto.strong_random_bytes(32)
+  let token = crypto.strong_random_bytes(32)
+  let token_hash = auth.hash_token(token)
   use _ <- result.try(
     sql.insert_session(ctx.db, token_hash, row.id) |> result.map_error(DBError),
   )
-  Ok(cookie_and_redirect(req, bit_array.base64_encode(token_hash, False), ctx))
+  Ok(cookie_and_redirect(req, bit_array.base64_encode(token, False), ctx))
 }
 
 fn cookie_and_redirect(
@@ -201,7 +207,7 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
 
     html.form(
       [
-        attribute.action(paths.to_path(paths.Account, lang)),
+        attribute.action(paths.to_path(paths.LoginCode(code: option.None), lang)),
         attribute.method("post"),
         attribute.novalidate(True),
       ],
@@ -214,6 +220,7 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
             attribute.autocomplete("one-time-code"),
             attribute.inputmode("numeric"),
             attribute.type_("password"),
+            attribute.class("input-otp"),
             ..input_attribs
           ]),
           html.button([], [

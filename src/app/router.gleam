@@ -10,8 +10,11 @@ import app/web
 import gleam/option
 import wisp
 
+/// Request Handler, adds middleware, session, language
+/// before matching on the parsed `Route`
 pub fn handle_request(req: wisp.Request, ctx: web.Context) -> wisp.Response {
   use req <- web.middleware(req, ctx)
+  use ctx <- web.with_session(req, ctx)
   case wisp.path_segments(req) {
     ["en", ..rest] ->
       handle_localized(req, web.Context(..ctx, lang: i18n.En), rest)
@@ -24,8 +27,8 @@ fn handle_localized(
   ctx: web.Context,
   segments: List(String),
 ) -> wisp.Response {
-  let ctx =
-    web.Context(..ctx, route: paths.parse(segments, wisp.get_query(req)))
+  let route = paths.parse(segments, wisp.get_query(req))
+  let ctx = web.Context(..ctx, route:)
   case ctx.route {
     option.Some(route) ->
       case route {

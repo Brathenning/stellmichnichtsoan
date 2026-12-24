@@ -12,7 +12,7 @@ import lustre/element/html
 
 pub const site_name = "Stell mich nicht so an!"
 
-/// Wraps a page's content in <html>, <head>, header and footer.
+/// Wraps a page's content in `<html>`, `<head>`, `header` and `footer`.
 pub fn page(
   title title: String,
   description description: String,
