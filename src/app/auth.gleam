@@ -3,6 +3,12 @@ import gleam/crypto
 import gleam/int
 import gleam/string
 
+pub const login_cookie = "login-email"
+
+pub const session_cookie = "session-id"
+
+pub const session_cookie_length = 1_296_000
+
 pub fn normalize_email(email: String) -> String {
   email |> string.trim() |> string.lowercase()
 }

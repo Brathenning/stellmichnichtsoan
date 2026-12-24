@@ -8,6 +8,7 @@ import app/test_db
 import app/web
 import gleam/erlang/process
 import gleam/http
+import gleam/option
 import gleam/string
 import pog
 import wisp/simulate
@@ -16,7 +17,7 @@ fn get(path: String, db: pog.Connection) {
   let ctx =
     web.Context(
       ..test_context.test_context(
-        rel_path: "/",
+        route: option.None,
         lang: i18n.De,
         subject: process.new_subject(),
       ),
@@ -34,7 +35,7 @@ fn post_with_subject(
   let ctx =
     web.Context(
       ..test_context.test_context(
-        rel_path: "/",
+        route: option.None,
         lang: i18n.De,
         subject: subject,
       ),

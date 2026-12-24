@@ -2,6 +2,7 @@ import app/auth
 import app/db
 import app/email
 import app/i18n
+import app/paths
 import app/respond
 import app/sql
 import app/web
@@ -9,6 +10,7 @@ import gleam/bit_array
 import gleam/bool
 import gleam/http
 import gleam/list
+import gleam/option
 import gleam/result
 import gleam/string
 import lustre/attribute
@@ -24,6 +26,7 @@ pub type EmailInput {
   Valid(email: String)
 }
 
+@internal
 pub type LoginRequestError {
   DBError(pog.QueryError)
   EmailError
@@ -33,19 +36,21 @@ pub type LoginRequestError {
 pub type FormState {
   Fresh
   InvalidEmail(email: String)
+  Expired
 }
 
-pub fn handle(req: wisp.Request, ctx: web.Context) -> wisp.Response {
-  case req.method {
-    http.Get -> form_page(ctx, Fresh)
-    http.Post -> handle_post(req, ctx)
-    _ -> wisp.method_not_allowed([http.Get, http.Post])
+pub fn handle(req: wisp.Request, expired, ctx: web.Context) -> wisp.Response {
+  case req.method, expired {
+    http.Get, True -> form_page(ctx, Expired)
+    http.Get, False -> form_page(ctx, Fresh)
+    http.Post, _ -> handle_post(req, ctx)
+    _, _ -> wisp.method_not_allowed([http.Get, http.Post])
   }
 }
 
 fn form_page(ctx: web.Context, state: FormState) -> wisp.Response {
   let status = case state {
-    Fresh -> 200
+    Fresh | Expired -> 200
     InvalidEmail(_) -> 422
   }
   respond.page_with_status(
@@ -137,10 +142,10 @@ fn cookie_and_redirect(
   encrypted_email: BitArray,
   ctx: web.Context,
 ) -> wisp.Response {
-  wisp.redirect(i18n.path(ctx.lang, "/anmelden/code"))
+  wisp.redirect(paths.to_path(paths.LoginCode(option.None), ctx.lang))
   |> wisp.set_cookie(
     request: req,
-    name: "login-email",
+    name: auth.login_cookie,
     value: bit_array.base64_url_encode(encrypted_email, False),
     security: wisp.Signed,
     max_age: 600,
@@ -149,8 +154,9 @@ fn cookie_and_redirect(
 
 @internal
 pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
+  let h1 = html.h1([], [html.text(i18n.t(lang, i18n.LoginHeader))])
   let input_attribs = case state {
-    Fresh -> [attribute.none()]
+    Fresh | Expired -> [attribute.none()]
     InvalidEmail(email:) -> [
       attribute.value(email),
       attribute.aria_invalid("true"),
@@ -158,11 +164,14 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
     ]
   }
   element.fragment([
-    html.h1([], [html.text(i18n.t(lang, i18n.LoginHeader))]),
+    case state {
+      Fresh | InvalidEmail(_) -> h1
+      Expired -> expired_warning_wrapper(h1, lang)
+    },
 
     html.form(
       [
-        attribute.action(i18n.path(lang, "/anmelden")),
+        attribute.action(paths.to_path(paths.Login(False), lang)),
         attribute.method("post"),
       ],
       [
@@ -185,7 +194,7 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
         ]),
 
         case state {
-          Fresh -> element.none()
+          Fresh | Expired -> element.none()
           InvalidEmail(_) ->
             html.small([attribute.id("email-hint")], [
               html.text(i18n.t(lang, i18n.EmailWarning)),
@@ -193,5 +202,12 @@ pub fn view(state: FormState, lang: i18n.Lang) -> Element(msg) {
         },
       ],
     ),
+  ])
+}
+
+fn expired_warning_wrapper(h1: Element(msg), lang: i18n.Lang) -> Element(msg) {
+  html.hgroup([], [
+    h1,
+    html.p([], [html.text(i18n.t(lang, i18n.LoginCodeExpired))]),
   ])
 }

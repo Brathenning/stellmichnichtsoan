@@ -1,0 +1,48 @@
+---
+version: 2.0.3
+title: layout no route en
+file: ./test/app/layout_test.gleam
+test_name: layout_no_route_test
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta content="This tests that links are missing for no route" name="description">
+    <title>
+      No Route Test · Stell mich nicht so an!
+    </title>
+    <link href="/static/vendor/pico.classless.min.css" rel="stylesheet">
+    <link href="/static/style.css" rel="stylesheet">
+
+  </head>
+  <body>
+    <header>
+      <a href="/en/">
+        Stell mich nicht so an!
+      </a>
+
+    </header>
+    <main>
+      <p>
+        Content
+      </p>
+    </main>
+    <footer>
+      <nav>
+        <ul>
+          <li>
+            <a href="/en/impressum">
+              Legal notice (Impressum)
+            </a>
+          </li>
+          <li>
+            <a href="/en/datenschutz">
+              Privacy policy
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </footer>
+  </body>
+</html>

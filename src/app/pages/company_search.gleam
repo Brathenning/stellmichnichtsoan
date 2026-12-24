@@ -1,9 +1,11 @@
 import app/db
 import app/i18n
+import app/paths
 import app/respond
 import app/sql
 import app/web
 import gleam/list
+import gleam/option
 import gleam/result
 import gleam/string
 import lustre/attribute
@@ -22,13 +24,11 @@ pub type Search {
   )
 }
 
-pub fn handle(ctx: web.Context, req: wisp.Request) -> wisp.Response {
-  let search = case
-    wisp.get_query(req) |> list.key_find("q") |> result.map(string.trim)
-  {
-    Ok("") -> Ok(EmptyQuery)
-    Error(_) -> Ok(NoQuery)
-    Ok(q) ->
+pub fn handle(query: option.Option(String), ctx: web.Context) -> wisp.Response {
+  let search = case option.map(query, string.trim) {
+    option.Some("") -> Ok(EmptyQuery)
+    option.None -> Ok(NoQuery)
+    option.Some(q) ->
       case string.length(q) > 100 {
         True -> Ok(TooLong(q))
         False ->
@@ -80,7 +80,7 @@ pub fn view(search: Search, lang: i18n.Lang) -> Element(msg) {
 
     html.form(
       [
-        attribute.action(i18n.path(lang, "/suche")),
+        attribute.action(paths.to_path(paths.CompanySearch(option.None), lang)),
         attribute.method("get"),
         attribute.role("search"),
       ],
@@ -154,7 +154,7 @@ fn company_li(
   lang: i18n.Lang,
 ) -> Element(msg) {
   html.li([], [
-    html.a([attribute.href(i18n.path(lang, "/unternehmen/" <> company.slug))], [
+    html.a([attribute.href(paths.to_path(paths.Company(company.slug), lang))], [
       html.text(company.name),
     ]),
   ])

@@ -4,7 +4,9 @@
 import app/content
 import app/email
 import app/i18n.{type Lang}
+import app/paths
 import gleam/dict
+import gleam/option.{type Option}
 import gleam/uri
 import pog
 import wisp
@@ -16,7 +18,7 @@ pub type Context {
   Context(
     lang: Lang,
     static_directory: String,
-    rel_path: String,
+    route: Option(paths.Route),
     public_url: uri.Uri,
     db: pog.Connection,
     pages: dict.Dict(#(Lang, String), content.Page),
@@ -41,11 +43,7 @@ pub fn middleware(
   handle_request(req)
 }
 
-pub fn absolute_url(
-  public_url: uri.Uri,
-  lang: Lang,
-  rel_path: String,
-) -> String {
-  uri.Uri(..public_url, path: i18n.path(lang, rel_path))
+pub fn to_url(ctx: Context, route: paths.Route, lang: i18n.Lang) -> String {
+  uri.Uri(..ctx.public_url, path: paths.to_path(route, lang))
   |> uri.to_string()
 }

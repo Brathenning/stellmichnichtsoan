@@ -35,6 +35,10 @@ pub type Key {
   EmailButton
   EmailWarning
   EmailInputLabel
+  LoginCodeExpired
+  CodeButton
+  CodeHeader
+  CodeWarning
 }
 
 pub fn t(lang: Lang, key: Key) -> String {
@@ -86,6 +90,11 @@ fn de(key: Key) -> String {
     EmailButton -> "Code senden"
     EmailWarning -> "Bitte gib eine gültige E-Mail-Adresse ein."
     EmailInputLabel -> "E-Mail-Adresse"
+    LoginCodeExpired ->
+      "Code abgelaufen oder in einem anderen Browser eingegeben."
+    CodeButton -> todo
+    CodeHeader -> todo
+    CodeWarning -> todo
   }
 }
 
@@ -129,6 +138,11 @@ fn en(key: Key) -> String {
     EmailButton -> "Send code"
     EmailWarning -> "Please enter a valid email address."
     EmailInputLabel -> "Email address"
+    LoginCodeExpired ->
+      "Code expired or has been entered in a different browser."
+    CodeButton -> todo
+    CodeHeader -> todo
+    CodeWarning -> todo
   }
 }
 

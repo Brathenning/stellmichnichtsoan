@@ -8,6 +8,43 @@ import gleam/dynamic/decode
 import gleam/option.{type Option}
 import pog
 
+/// A row you get from running the `account_id_by_token_hash` query
+/// defined in `./src/app/sql/account_id_by_token_hash.sql`.
+///
+/// > 🐿️ This type definition was generated automatically using v4.7.0 of the
+/// > [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub type AccountIdByTokenHashRow {
+  AccountIdByTokenHashRow(account_id: Int)
+}
+
+/// Runs the `account_id_by_token_hash` query
+/// defined in `./src/app/sql/account_id_by_token_hash.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn account_id_by_token_hash(
+  db: pog.Connection,
+  token_hash: BitArray,
+) -> Result(pog.Returned(AccountIdByTokenHashRow), pog.QueryError) {
+  let decoder = {
+    use account_id <- decode.field(0, decode.int)
+    decode.success(AccountIdByTokenHashRow(account_id:))
+  }
+
+  "select 
+    account_id 
+from 
+    sessions 
+where 
+    token_hash = $1 and expires_at > now();"
+  |> pog.query
+  |> pog.parameter(pog.bytea(token_hash))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
+
 /// A row you get from running the `claim_login_attempts` query
 /// defined in `./src/app/sql/claim_login_attempts.sql`.
 ///
@@ -120,6 +157,28 @@ where email_hmac = $1
   |> pog.execute(db)
 }
 
+/// Runs the `delete_all_session` query
+/// defined in `./src/app/sql/delete_all_session.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn delete_all_session(
+  db: pog.Connection,
+  arg_1: Int,
+) -> Result(pog.Returned(Nil), pog.QueryError) {
+  let decoder = decode.map(decode.dynamic, fn(_) { Nil })
+
+  "delete from 
+    sessions
+where
+   account_id = $1;"
+  |> pog.query
+  |> pog.parameter(pog.int(arg_1))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
+
 /// Runs the `delete_login_code` query
 /// defined in `./src/app/sql/delete_login_code.sql`.
 ///
@@ -142,6 +201,28 @@ where
   |> pog.execute(db)
 }
 
+/// Runs the `delete_session` query
+/// defined in `./src/app/sql/delete_session.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn delete_session(
+  db: pog.Connection,
+  arg_1: BitArray,
+) -> Result(pog.Returned(Nil), pog.QueryError) {
+  let decoder = decode.map(decode.dynamic, fn(_) { Nil })
+
+  "delete from 
+    sessions
+where
+   token_hash = $1;"
+  |> pog.query
+  |> pog.parameter(pog.bytea(arg_1))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
+
 /// Runs the `insert_login_requests` query
 /// defined in `./src/app/sql/insert_login_requests.sql`.
 ///
@@ -158,6 +239,30 @@ pub fn insert_login_requests(
 ($1);"
   |> pog.query
   |> pog.parameter(pog.bytea(arg_1))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
+
+/// Runs the `insert_session` query
+/// defined in `./src/app/sql/insert_session.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn insert_session(
+  db: pog.Connection,
+  arg_1: BitArray,
+  arg_2: Int,
+) -> Result(pog.Returned(Nil), pog.QueryError) {
+  let decoder = decode.map(decode.dynamic, fn(_) { Nil })
+
+  "insert into 
+    sessions (token_hash,account_id) 
+values
+    ($1,$2);"
+  |> pog.query
+  |> pog.parameter(pog.bytea(arg_1))
+  |> pog.parameter(pog.int(arg_2))
   |> pog.returning(decoder)
   |> pog.execute(db)
 }

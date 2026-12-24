@@ -14,6 +14,7 @@ import gleam/dict
 import gleam/erlang/process
 import gleam/http
 import gleam/list
+import gleam/option
 import gleam/string
 import simplifile
 import wisp/simulate
@@ -30,7 +31,7 @@ pub fn html_validity_test() -> Nil {
   let ctx =
     web.Context(
       ..test_context.test_context(
-        rel_path: "/",
+        route: option.None,
         lang: i18n.De,
         subject: process.new_subject(),
       ),

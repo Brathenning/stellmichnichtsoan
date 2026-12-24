@@ -43,7 +43,7 @@ pub fn main() {
     Context(
       lang: i18n.De,
       static_directory: priv_directory <> "/static",
-      rel_path: "/",
+      route: option.None,
       public_url: public_url,
       db: pog.named_connection(db_pool_name),
       pages: pages,

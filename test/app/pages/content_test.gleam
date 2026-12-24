@@ -1,16 +1,18 @@
 import app/i18n
 import app/layout
+import app/paths
 import app/test_context
 import birdie
 import gleam/dict
 import gleam/erlang/process
+import gleam/option
 import lustre/element
 
 pub fn impressum_de_test() {
   let ctx =
     test_context.test_context(
       lang: i18n.De,
-      rel_path: "/impressum",
+      route: option.Some(paths.Content("impressum")),
       subject: process.new_subject(),
     )
   let assert Ok(page) = dict.get(ctx.pages, #(ctx.lang, "impressum"))

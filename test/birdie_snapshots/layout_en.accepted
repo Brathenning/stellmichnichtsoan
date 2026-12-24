@@ -18,6 +18,7 @@ test_name: layout_en_test
     <link href="https://example.test/testseite" hreflang="x-default" rel="alternate">
     <link href="https://example.test/en/testseite" hreflang="en" rel="alternate">
     <link href="https://example.test/en/testseite" rel="canonical">
+
   </head>
   <body>
     <header>

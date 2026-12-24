@@ -4,6 +4,7 @@ import app/country_config
 import app/db
 import app/i18n.{type Lang}
 import app/layout
+import app/paths
 import app/respond
 import app/sql
 import app/web
@@ -26,7 +27,7 @@ pub fn view(lang: Lang, fields_areas: List(sql.ListFieldsRow)) -> Element(msg) {
     ]),
     html.form(
       [
-        attribute.action(i18n.path(lang, "/suche")),
+        attribute.action(paths.to_path(paths.CompanySearch(option.None), lang)),
         attribute.method("get"),
         attribute.role("search"),
       ],
@@ -116,12 +117,9 @@ fn field_link(field: sql.ListFieldsRow, lang: i18n.Lang) -> Element(msg) {
   html.li([], [
     html.a(
       [
-        attribute.href(i18n.path(
+        attribute.href(paths.to_path(
+          paths.Field(country_config.AT, field.slug),
           lang,
-          "/"
-            <> country_config.to_string(country_config.AT)
-            <> "/branchen/"
-            <> field.slug,
         )),
       ],
       [

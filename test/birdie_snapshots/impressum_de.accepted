@@ -18,6 +18,7 @@ test_name: impressum_de_test
     <link href="https://example.test/impressum" hreflang="x-default" rel="alternate">
     <link href="https://example.test/en/impressum" hreflang="en" rel="alternate">
     <link href="https://example.test/impressum" rel="canonical">
+
   </head>
   <body>
     <header>

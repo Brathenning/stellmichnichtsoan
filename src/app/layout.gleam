@@ -3,7 +3,9 @@
 //// switch, footer with legal links.
 
 import app/i18n
+import app/paths
 import app/web
+import gleam/option
 import lustre/attribute
 import lustre/element.{type Element}
 import lustre/element/html
@@ -37,48 +39,58 @@ pub fn page(
         attribute.rel("stylesheet"),
         attribute.href("/static/style.css"),
       ]),
-      html.link([
-        attribute.href(web.absolute_url(ctx.public_url, i18n.De, ctx.rel_path)),
-        attribute.hreflang("de"),
-        attribute.rel("alternate"),
-      ]),
-      html.link([
-        attribute.href(web.absolute_url(ctx.public_url, i18n.De, ctx.rel_path)),
-        attribute.rel("alternate"),
-        attribute.hreflang("x-default"),
-      ]),
-      html.link([
-        attribute.href(web.absolute_url(ctx.public_url, i18n.En, ctx.rel_path)),
-        attribute.hreflang("en"),
-        attribute.rel("alternate"),
-      ]),
-      html.link([
-        attribute.href(web.absolute_url(ctx.public_url, ctx.lang, ctx.rel_path)),
-        attribute.rel("canonical"),
-      ]),
+      case ctx.route {
+        option.Some(route) ->
+          element.fragment([
+            html.link([
+              attribute.href(web.to_url(ctx, route, i18n.De)),
+              attribute.hreflang("de"),
+              attribute.rel("alternate"),
+            ]),
+            html.link([
+              attribute.href(web.to_url(ctx, route, i18n.De)),
+              attribute.rel("alternate"),
+              attribute.hreflang("x-default"),
+            ]),
+            html.link([
+              attribute.href(web.to_url(ctx, route, i18n.En)),
+              attribute.hreflang("en"),
+              attribute.rel("alternate"),
+            ]),
+            html.link([
+              attribute.href(web.to_url(ctx, route, ctx.lang)),
+              attribute.rel("canonical"),
+            ]),
+          ])
+        option.None -> element.none()
+      },
     ]),
     html.body([], [
       html.header([], [
         html.a([attribute.href(i18n.path(ctx.lang, "/"))], [
           html.text(site_name),
         ]),
-        html.a(
-          [
-            attribute.href(i18n.path(i18n.other_lang(ctx.lang), ctx.rel_path)),
-            attribute.hreflang(i18n.lang_code(i18n.other_lang(ctx.lang))),
-            attribute.lang(i18n.lang_code(i18n.other_lang(ctx.lang))),
-          ],
-          [
-            html.text(i18n.other_lang_name(ctx.lang)),
-          ],
-        ),
+        case ctx.route {
+          option.Some(route) ->
+            html.a(
+              [
+                attribute.href(paths.to_path(route, i18n.other_lang(ctx.lang))),
+                attribute.hreflang(i18n.lang_code(i18n.other_lang(ctx.lang))),
+                attribute.lang(i18n.lang_code(i18n.other_lang(ctx.lang))),
+              ],
+              [
+                html.text(i18n.other_lang_name(ctx.lang)),
+              ],
+            )
+          option.None -> element.none()
+        },
       ]),
       html.main([], [body]),
       html.footer([], [
         html.nav([], [
           html.ul([], [
-            footer_link(ctx, "/impressum", i18n.Impressum),
-            footer_link(ctx, "/datenschutz", i18n.PrivacyPolicy),
+            footer_link(ctx, paths.Content("impressum"), i18n.Impressum),
+            footer_link(ctx, paths.Content("datenschutz"), i18n.PrivacyPolicy),
           ]),
         ]),
       ]),
@@ -88,11 +100,11 @@ pub fn page(
 
 fn footer_link(
   ctx: web.Context,
-  path: String,
+  path: paths.Route,
   label: i18n.Key,
 ) -> Element(msg) {
   html.li([], [
-    html.a([attribute.href(i18n.path(ctx.lang, path))], [
+    html.a([attribute.href(paths.to_path(path, ctx.lang))], [
       html.text(i18n.t(ctx.lang, label)),
     ]),
   ])
